@@ -1,0 +1,35 @@
+{
+    "name": "svelte-kanban-lib",
+    "version": "0.1.0",
+    "type": "module",
+    "description": "Svelte kanban library with lane-based filter and update rules",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build && tsc --emitDeclarationOnly",
+        "demo": "vite --open --port 5178",
+        "test:function": "vitest run",
+        "test:watch": "vitest",
+        "test:e2e": "npx playwright test",
+        "check": "svelte-check --tsconfig ./tsconfig.json"
+    },
+    "devDependencies": {
+        "@playwright/test": "^1.58.2",
+        "@sveltejs/vite-plugin-svelte": "^6.2.4",
+        "@types/node": "^25.2.3",
+        "jsdom": "^28.1.0",
+        "playwright": "^1.58.2",
+        "svelte": "^5.51.2",
+        "svelte-check": "^4.4.0",
+        "typescript": "^5.9.3",
+        "vite": "^7.3.1",
+        "vitest": "^4.0.18"
+    },
+    "dependencies": {
+        "svelte-dnd-action": "^0.9.69"
+    },
+    "peerDependencies": {
+        "svelte": "^5.0.0"
+    }
+}
