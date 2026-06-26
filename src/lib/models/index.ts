@@ -6,3 +6,4 @@ export type { LaneDefinition } from './lane.js';
 export type { KanbanBoardConfig } from './board.js';
 export type { CardMoveEvent, ConfigChangeEvent, FilterChangeEvent } from './events.js';
 export type { FieldDefinition } from './fieldDefinition.js';
+export type { GroupDefinition } from './group.js';

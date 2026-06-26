@@ -2,21 +2,22 @@
     import KanbanBoard from '../src/lib/components/KanbanBoard.svelte';
     import type { CardData } from '../src/lib/models/card.js';
     import type { KanbanBoardConfig } from '../src/lib/models/board.js';
-    import type { CardMoveEvent } from '../src/lib/models/events.js';
+    import type { CardMoveEvent, ConfigChangeEvent } from '../src/lib/models/events.js';
     import type { RuleWarning } from '../src/lib/models/updateRule.js';
-    import { sampleCards, sampleLanes, sampleFieldDefinitions } from './sampleData.js';
+    import { sampleCards, sampleLanes, sampleGroups, sampleFieldDefinitions } from './sampleData.js';
 
     let cards = $state<CardData[]>(sampleCards);
 
     let config = $state<KanbanBoardConfig>({
         lanes: sampleLanes,
+        groups: sampleGroups,
+        sectionDepth: 2,
     });
 
     let warnings = $state<RuleWarning[]>([]);
     let warningTimeout: ReturnType<typeof setTimeout> | null = null;
 
     function handleCardMove(event: CardMoveEvent) {
-        // 更新されたカードでcardsを置き換え
         cards = cards.map(c => c.id === event.card.id ? event.updatedCard : c);
 
         if (event.warnings.length > 0) {
@@ -24,6 +25,10 @@
             if (warningTimeout) clearTimeout(warningTimeout);
             warningTimeout = setTimeout(() => { warnings = []; }, 5000);
         }
+    }
+
+    function handleConfigChange(event: ConfigChangeEvent) {
+        config = event.config;
     }
 
     function handleWarnings(w: RuleWarning[]) {
@@ -36,7 +41,7 @@
 <div class="demo-app">
     <header class="demo-header">
         <h1>kanban-for-mywork デモ</h1>
-        <p>カードをドラッグ&ドロップでレーン間を移動できます。レーン定義⚙からフィルタ条件と更新ルールを確認・編集できます。</p>
+        <p>カードをドラッグ&ドロップでレーン間を移動できます。⚙ 設定からグルーピングフィールドを設定できます。</p>
     </header>
 
     {#if warnings.length > 0}
@@ -53,6 +58,7 @@
             {config}
             fieldDefinitions={sampleFieldDefinitions}
             onCardMove={handleCardMove}
+            onConfigChange={handleConfigChange}
             onWarnings={handleWarnings}
         >
             {#snippet cardSnippet(card)}
@@ -146,7 +152,18 @@
     .demo-card-title {
         font-weight: 600;
         font-size: 0.88rem;
-        color: #1e293b;
+        color: var(--kanban-card-value-color, #1e293b);
+        /* 既定値: 1行表示（はみ出しは省略記号） */
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* ボード設定で複数行が有効になった場合のオーバーライド */
+    :global(.kanban-board--title-multiline) .demo-card-title {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: unset;
     }
 
     .demo-card-meta {
@@ -164,11 +181,11 @@
 
     .priority-高 { background: #fee2e2; color: #b91c1c; }
     .priority-中 { background: #fef3c7; color: #b45309; }
-    .priority-低 { background: #f1f5f9; color: #64748b; }
+    .priority-低 { background: var(--kanban-btn-bg, #f1f5f9); color: var(--kanban-text-secondary, #64748b); }
 
     .assignee {
         font-size: 0.75rem;
-        color: #64748b;
+        color: var(--kanban-text-secondary, #64748b);
     }
 
     .demo-card-stats {
@@ -178,7 +195,7 @@
 
     .try-count {
         font-size: 0.72rem;
-        color: #94a3b8;
+        color: var(--kanban-text-muted, #94a3b8);
     }
 
     .demo-card-tags {

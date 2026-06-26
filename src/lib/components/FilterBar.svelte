@@ -89,13 +89,13 @@
         background: transparent;
         cursor: pointer;
         font-size: 0.85rem;
-        color: #475569;
+        color: var(--kanban-text-secondary, #475569);
     }
 
     .filter-toggle-btn.active {
         border-color: var(--kanban-accent, #3b82f6);
         color: var(--kanban-accent, #3b82f6);
-        background: #eff6ff;
+        background: var(--kanban-filter-active-bg, #eff6ff);
     }
 
     .filter-icon {
@@ -115,14 +115,14 @@
         padding: 4px 10px;
         border: none;
         background: transparent;
-        color: #94a3b8;
+        color: var(--kanban-text-muted, #94a3b8);
         cursor: pointer;
         font-size: 0.8rem;
         text-decoration: underline;
     }
 
     .clear-btn:hover {
-        color: #ef4444;
+        color: var(--kanban-danger, #ef4444);
     }
 
     .filter-bar-body {

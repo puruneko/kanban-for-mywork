@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>セクション仕様書 — kanban-for-mywork</title>
+<style>
+  :root {
+    --bg: #f0f4f8;
+    --surface: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --muted: #64748b;
+    --accent: #3b82f6;
+    --accent-light: #dbeafe;
+    --green: #10b981;
+    --green-light: #d1fae5;
+    --amber: #f59e0b;
+    --amber-light: #fef3c7;
+    --red: #ef4444;
+    --red-light: #fee2e2;
+    --purple: #8b5cf6;
+    --purple-light: #ede9fe;
+    --code-bg: #1e293b;
+    --code-text: #e2e8f0;
+    --code-key: #7dd3fc;
+    --code-str: #86efac;
+    --code-num: #fde68a;
+    --code-type: #c4b5fd;
+    --code-comment: #64748b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── Layout ── */
+  .page-header {
+    background: #1e293b;
+    color: #f8fafc;
+    padding: 24px 40px 20px;
+    border-bottom: 3px solid var(--accent);
+  }
+  .page-header h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 4px; }
+  .page-header p { font-size: 0.85rem; color: #94a3b8; }
+  .page-header .badge {
+    display: inline-block;
+    background: var(--accent);
+    color: white;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 12px;
+    margin-right: 8px;
+  }
+
+  .nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 40px;
+    display: flex;
+    gap: 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .nav a {
+    text-decoration: none;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 12px 16px;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .nav a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .main { max-width: 1100px; margin: 0 auto; padding: 40px; }
+
+  section.spec-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px;
+    margin-bottom: 32px;
+  }
+  section.spec-section h2 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  section.spec-section h2 .icon { font-size: 1.4rem; }
+  h3 { font-size: 0.95rem; font-weight: 700; color: var(--text); margin: 24px 0 12px; }
+  p { margin-bottom: 12px; color: #334155; }
+
+  /* ── Code blocks ── */
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    border-radius: 8px;
+    padding: 20px 24px;
+    font-size: 0.82rem;
+    overflow-x: auto;
+    line-height: 1.65;
+    margin: 12px 0 20px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  }
+  .k  { color: var(--code-key); }
+  .s  { color: var(--code-str); }
+  .n  { color: var(--code-num); }
+  .t  { color: var(--code-type); }
+  .c  { color: var(--code-comment); font-style: italic; }
+  .kw { color: #f9a8d4; }
+
+  /* ── Callout boxes ── */
+  .callout {
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    font-size: 0.85rem;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .callout-icon { font-size: 1.1rem; flex-shrink: 0; line-height: 1.5; }
+  .callout.info  { background: var(--accent-light); border-left: 4px solid var(--accent); }
+  .callout.tip   { background: var(--green-light);  border-left: 4px solid var(--green); }
+  .callout.warn  { background: var(--amber-light);  border-left: 4px solid var(--amber); }
+
+  /* ── Hierarchy tree ── */
+  .tree {
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 0.85rem;
+    line-height: 1.8;
+    padding: 16px 20px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .tree-l1 { color: #1e3a5f; font-weight: 700; font-size: 0.9rem; }
+  .tree-l2 { color: #334155; padding-left: 24px; }
+  .tree-l2 .count { color: var(--muted); font-size: 0.78rem; margin-left: 8px; }
+  .tree-prefix { color: #94a3b8; }
+
+  /* ── Comparison table ── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.83rem;
+    margin: 16px 0;
+  }
+  th {
+    background: #f1f5f9;
+    padding: 10px 14px;
+    text-align: left;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  td {
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #fafbfc; }
+  .tag { display: inline-block; background: var(--accent-light); color: #1d4ed8; font-size: 0.72rem; padding: 1px 7px; border-radius: 10px; font-weight: 600; margin: 1px; }
+  .tag.red { background: var(--red-light); color: #b91c1c; }
+  .tag.green { background: var(--green-light); color: #065f46; }
+
+  /* ── Group ID resolver demo ── */
+  .resolver-demo {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin: 16px 0;
+  }
+  .resolver-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto 1fr;
+    gap: 16px;
+    align-items: center;
+    margin: 8px 0;
+    font-size: 0.83rem;
+  }
+  .resolver-label { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .resolver-input {
+    background: var(--code-bg);
+    color: var(--code-str);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 0.8rem;
+  }
+  .resolver-arrow { color: var(--muted); text-align: center; font-size: 1.2rem; }
+  .resolver-output {
+    background: var(--accent-light);
+    color: #1d4ed8;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  /* ── Live Mock ── */
+  .mock-controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .mock-controls label { font-weight: 700; font-size: 0.85rem; }
+  .depth-btns { display: flex; gap: 6px; }
+  .depth-btn {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    border: 2px solid var(--border);
+    background: #f8fafc;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .depth-btn.active {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+  .mock-info {
+    font-size: 0.8rem;
+    color: var(--muted);
+    background: #f8fafc;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .mock-info strong { color: var(--text); }
+
+  .mock-board {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .mock-lane-headers {
+    display: grid;
+    background: #f1f5f9;
+    border-bottom: 2px solid var(--border);
+  }
+  .mock-lane-header {
+    padding: 8px 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text);
+    border-right: 1px solid var(--border);
+    text-align: center;
+  }
+  .mock-lane-header:last-child { border-right: none; }
+
+  .mock-group {
+    border-bottom: 1px solid var(--border);
+  }
+  .mock-group:last-child { border-bottom: none; }
+  .mock-group-header {
+    padding: 8px 14px;
+    background: #f8fafc;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #334155;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mock-group-id {
+    font-family: monospace;
+    font-size: 0.73rem;
+    color: var(--muted);
+    background: #f1f5f9;
+    padding: 1px 8px;
+    border-radius: 4px;
+    margin-left: auto;
+  }
+  .mock-lanes-row {
+    display: grid;
+  }
+  .mock-lane-col {
+    padding: 8px;
+    border-right: 1px solid var(--border);
+    min-height: 40px;
+    vertical-align: top;
+  }
+  .mock-lane-col:last-child { border-right: none; }
+
+  .mock-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    font-size: 0.78rem;
+  }
+  .mock-card:last-child { margin-bottom: 0; }
+  .mock-card-title {
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mock-card-meta { display: flex; gap: 4px; align-items: center; }
+  .prio { font-size: 0.68rem; font-weight: 700; border-radius: 4px; padding: 1px 5px; }
+  .prio-高 { background: var(--red-light); color: #b91c1c; }
+  .prio-中 { background: var(--amber-light); color: #b45309; }
+  .prio-低 { background: #f1f5f9; color: var(--muted); }
+  .assignee { font-size: 0.7rem; color: var(--muted); }
+
+  .empty-lane { color: #cbd5e1; font-size: 0.75rem; text-align: center; padding: 6px 0; }
+
+  .group-count {
+    background: var(--accent);
+    color: white;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 10px;
+  }
+
+  /* ── Field def table ── */
+  .field-type {
+    display: inline-block;
+    font-family: monospace;
+    font-size: 0.78rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 700;
+  }
+  .field-type.array  { background: var(--purple-light); color: #5b21b6; }
+  .field-type.string { background: var(--green-light);  color: #065f46; }
+  .field-type.number { background: var(--amber-light);  color: #b45309; }
+
+  /* ── Depth flow diagram ── */
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin: 16px 0;
+    overflow-x: auto;
+    padding: 4px;
+  }
+  .flow-box {
+    background: var(--code-bg);
+    color: var(--code-text);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-family: monospace;
+    font-size: 0.78rem;
+    line-height: 1.6;
+    white-space: pre;
+    flex-shrink: 0;
+  }
+  .flow-arrow {
+    flex-shrink: 0;
+    color: var(--muted);
+    font-size: 1.5rem;
+    padding: 0 12px;
+    font-weight: 300;
+  }
+  .flow-result {
+    background: var(--accent-light);
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-family: monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #1d4ed8;
+    white-space: pre;
+    flex-shrink: 0;
+  }
+
+  /* ── Grid helpers ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* ── Scroll highlight ── */
+  :target { scroll-margin-top: 60px; }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <h1>
+    <span class="badge">issue-0012</span>
+    セクション仕様書
+  </h1>
+  <p>kanban-for-mywork ライブラリ — カードのセクション階層とグルーピング機能</p>
+</div>
+
+<nav class="nav">
+  <a href="#overview">概要</a>
+  <a href="#data-structure">データ構造</a>
+  <a href="#group-id">グループID生成</a>
+  <a href="#live-mock">ライブモック</a>
+  <a href="#field-def">フィールド定義</a>
+  <a href="#config">設定リファレンス</a>
+</nav>
+
+<div class="main">
+
+<!-- ═══ 1. 概要 ═══ -->
+<section class="spec-section" id="overview">
+  <h2><span class="icon">📐</span>概要 — セクションとは何か</h2>
+
+  <p>
+    <strong>セクション（section）</strong>はカードが属する業務分類を表す階層リストです。
+    従来の <code>project</code>（フラットな文字列）を廃止し、
+    <code>section: string[]</code>（文字列の配列）に置き換えました。
+  </p>
+
+  <div class="two-col">
+    <div>
+      <h3>変更前（project）</h3>
+      <pre><span class="c">// ❌ 廃止されたフラット文字列</span>
+{
+  <span class="k">id</span>: <span class="s">'mv-001'</span>,
+  <span class="k">title</span>: <span class="s">'移転先ビルとの調整'</span>,
+  <span class="k">project</span>: <span class="s">'オフィス移転'</span>  <span class="c">// 1階層しか持てない</span>
+}</pre>
+    </div>
+    <div>
+      <h3>変更後（section）</h3>
+      <pre><span class="c">// ✅ 階層リストで表現</span>
+{
+  <span class="k">id</span>: <span class="s">'mv-001'</span>,
+  <span class="k">title</span>: <span class="s">'移転先ビルとの調整'</span>,
+  <span class="k">section</span>: [
+    <span class="s">'施設・環境管理'</span>,  <span class="c">// 第1階層</span>
+    <span class="s">'オフィス移転'</span>    <span class="c">// 第2階層</span>
+  ]
+}</pre>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <span class="callout-icon">💡</span>
+    <div>
+      配列のインデックスが階層の深さを表します。<code>section[0]</code> が最上位分類、
+      <code>section[1]</code> が中分類、以降同様。
+      <strong>グルーピング時に何階層まで使うか</strong>は <code>sectionDepth</code> 設定で動的に変更できます。
+    </div>
+  </div>
+
+  <h3>サンプルデータのセクション階層（2階層構造）</h3>
+  <div class="tree">
+    <div class="tree-l1">総務部門タスク管理</div>
+    <div class="tree-l2"><span class="tree-prefix">├── </span><strong>イベント・渉外</strong></div>
+    <div class="tree-l2"><span class="tree-prefix">│   ├── </span>株主総会<span class="count">（7カード）</span></div>
+    <div class="tree-l2"><span class="tree-prefix">│   ├── </span>社内イベント<span class="count">（7カード）</span></div>
+    <div class="tree-l2"><span class="tree-prefix">│   └── </span>来客・接待<span class="count">（8カード）</span></div>
+    <div class="tree-l2"><span class="tree-prefix">├── </span><strong>施設・環境管理</strong></div>
+    <div class="tree-l2"><span class="tree-prefix">│   ├── </span>オフィス移転<span class="count">（8カード）</span></div>
+    <div class="tree-l2"><span class="tree-prefix">│   ├── </span>防災・安全<span class="count">（6カード）</span></div>
+    <div class="tree-l2"><span class="tree-prefix">│   ├── </span>入退室管理<span class="count">（6カード）</span></div>
+    <div class="tree-l2"><span class="tree-prefix">│   ├── </span>清掃・設備<span class="count">（7カード）</span></div>
+    <div class="tree-l2"><span class="tree-prefix">│   └── </span>法定点検<span class="count">（7カード）</span></div>
+    <div class="tree-l2"><span class="tree-prefix">├── </span><strong>契約・調達管理</strong></div>
+    <div class="tree-l2"><span class="tree-prefix">│   ├── </span>備品・消耗品<span class="count">（6カード）</span></div>
+    <div class="tree-l2"><span class="tree-prefix">│   └── </span>Q3契約更新<span class="count">（7カード）</span></div>
+    <div class="tree-l2"><span class="tree-prefix">└── </span><strong>人事・労務管理</strong></div>
+    <div class="tree-l2"><span class="tree-prefix">    └── </span>慶弔・福利厚生<span class="count">（7カード）</span></div>
+  </div>
+
+  <h3>変更の対応表（project → section）</h3>
+  <table>
+    <thead>
+      <tr><th>旧 project 値</th><th>新 section 配列</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>年次株主総会準備</td><td><code>['イベント・渉外', '株主総会']</code></td></tr>
+      <tr><td>オフィス移転</td><td><code>['施設・環境管理', 'オフィス移転']</code></td></tr>
+      <tr><td>備品・消耗品管理</td><td><code>['契約・調達管理', '備品・消耗品']</code></td></tr>
+      <tr><td>夏季社内イベント2026</td><td><code>['イベント・渉外', '社内イベント']</code></td></tr>
+      <tr><td>契約更新管理Q3</td><td><code>['契約・調達管理', 'Q3契約更新']</code></td></tr>
+      <tr><td>防災・安全管理</td><td><code>['施設・環境管理', '防災・安全']</code></td></tr>
+      <tr><td>社員証・入退室管理</td><td><code>['施設・環境管理', '入退室管理']</code></td></tr>
+      <tr><td>清掃・施設管理</td><td><code>['施設・環境管理', '清掃・設備']</code></td></tr>
+      <tr><td>慶弔・福利厚生</td><td><code>['人事・労務管理', '慶弔・福利厚生']</code></td></tr>
+      <tr><td>法定点検・許認可</td><td><code>['施設・環境管理', '法定点検']</code></td></tr>
+      <tr><td>来客・接待管理</td><td><code>['イベント・渉外', '来客・接待']</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+
+<!-- ═══ 2. データ構造 ═══ -->
+<section class="spec-section" id="data-structure">
+  <h2><span class="icon">🏗</span>データ構造</h2>
+
+  <h3>CardData — カードの型</h3>
+  <p>
+    <code>CardData</code> は <code>id: string</code> のみ必須で、残りは任意フィールドです。
+    <code>section</code> フィールドを <code>string[]</code> として追加するだけで階層グルーピングが有効になります。
+  </p>
+  <pre><span class="c">// src/lib/models/card.ts</span>
+<span class="kw">export type</span> <span class="t">CardData</span> = {
+  <span class="kw">readonly</span> <span class="k">id</span>: <span class="t">string</span>;
+  [<span class="k">key</span>: <span class="t">string</span>]: <span class="t">unknown</span>;   <span class="c">// 任意フィールドは自由に追加できる</span>
+};
+
+<span class="c">// 実際の使用例（型アサーションなしで動作する）</span>
+<span class="kw">const</span> <span class="k">card</span>: <span class="t">CardData</span> = {
+  <span class="k">id</span>: <span class="s">'mv-001'</span>,
+  <span class="k">title</span>: <span class="s">'移転先ビル管理組合との内装工事調整'</span>,
+  <span class="k">status</span>: <span class="s">'進行中'</span>,
+  <span class="k">優先度</span>: <span class="s">'高'</span>,
+  <span class="k">アサイン</span>: <span class="s">'中村（施設）'</span>,
+  <span class="k">tags</span>: [<span class="s">'外部業者'</span>, <span class="s">'難航中'</span>],
+  <span class="k">section</span>: [<span class="s">'施設・環境管理'</span>, <span class="s">'オフィス移転'</span>],  <span class="c">// ← 階層配列</span>
+};</pre>
+
+  <h3>KanbanBoardConfig — ボード設定の型</h3>
+  <pre><span class="c">// src/lib/models/board.ts</span>
+<span class="kw">export type</span> <span class="t">KanbanBoardConfig</span> = {
+  <span class="k">lanes</span>: <span class="t">LaneDefinition</span>[];
+  <span class="k">globalFilter</span>?: <span class="t">FilterGroup</span>;
+  <span class="k">groupBy</span>?: <span class="t">string</span>;            <span class="c">// 'section' を指定すると階層グルーピングが有効になる</span>
+  <span class="k">groups</span>?: <span class="t">GroupDefinition</span>[];  <span class="c">// グループのラベル・順序定義（任意）</span>
+  <span class="k">allowCrossGroupMove</span>?: <span class="t">boolean</span>;
+  <span class="k">cardTitleMultiline</span>?: <span class="t">boolean</span>;
+  <span class="k">sectionDepth</span>?: <span class="t">number</span>;       <span class="c">// ← 新規追加。最小 1、既定値 2</span>
+};</pre>
+
+  <h3>GroupDefinition — グループ定義の型</h3>
+  <p>
+    グループIDは <code>sectionDepth</code> に応じた <strong>セクションパス</strong>（<code>'L1 / L2'</code> 形式）です。
+    <code>GroupDefinition</code> の <code>id</code> をこのパスに一致させると、ラベルと表示順が適用されます。
+  </p>
+  <pre><span class="c">// src/lib/models/group.ts</span>
+<span class="kw">export type</span> <span class="t">GroupDefinition</span> = {
+  <span class="kw">readonly</span> <span class="k">id</span>: <span class="t">string</span>;   <span class="c">// depth=2 の場合 → '施設・環境管理 / オフィス移転'</span>
+  <span class="k">label</span>: <span class="t">string</span>;         <span class="c">// 表示名（絵文字も使える）</span>
+  <span class="k">order</span>: <span class="t">number</span>;         <span class="c">// グループの表示順</span>
+};
+
+<span class="c">// depth=2 用の sampleGroups（抜粋）</span>
+<span class="kw">const</span> <span class="k">sampleGroups</span>: <span class="t">GroupDefinition</span>[] = [
+  { <span class="k">id</span>: <span class="s">'イベント・渉外 / 株主総会'</span>,       <span class="k">label</span>: <span class="s">'📋 株主総会'</span>,       <span class="k">order</span>: <span class="n">1</span> },
+  { <span class="k">id</span>: <span class="s">'施設・環境管理 / オフィス移転'</span>,   <span class="k">label</span>: <span class="s">'🏢 オフィス移転'</span>,   <span class="k">order</span>: <span class="n">2</span> },
+  { <span class="k">id</span>: <span class="s">'契約・調達管理 / 備品・消耗品'</span>,   <span class="k">label</span>: <span class="s">'🖨 備品・消耗品'</span>,   <span class="k">order</span>: <span class="n">3</span> },
+  <span class="c">// ... 全11グループ</span>
+];
+
+<span class="c">// depth=1 の場合はグループIDが変わるため、定義を切り替えるか自動生成に任せる</span>
+<span class="c">// （自動生成時はカードの出現順でソートされる）</span></pre>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <div>
+      <strong>注意：</strong><code>sectionDepth</code> を変更すると生成されるグループIDが変わります。
+      depth=2 の <code>GroupDefinition</code> を depth=1 で使っても id が一致しないため、ラベル・順序は適用されません。
+      深度ごとに別の <code>GroupDefinition</code> 配列を用意するか、自動生成に委ねてください。
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══ 3. グループID生成 ═══ -->
+<section class="spec-section" id="group-id">
+  <h2><span class="icon">⚙️</span>グループID生成ルール — resolveGroupId</h2>
+
+  <p>
+    グループIDは <code>resolveGroupId(val, depth)</code> によって決定されます。
+    この関数は <code>distributeCardsByGroup</code> の内部で呼ばれます。
+  </p>
+
+  <pre><span class="c">// src/lib/utils/cardDistribution.ts</span>
+<span class="kw">export function</span> <span class="k">resolveGroupId</span>(<span class="k">val</span>: <span class="t">unknown</span>, <span class="k">depth</span>: <span class="t">number</span>): <span class="t">string</span> {
+  <span class="kw">if</span> (<span class="t">Array</span>.isArray(<span class="k">val</span>)) {
+    <span class="kw">const</span> <span class="k">parts</span> = <span class="k">val</span>
+      .slice(<span class="n">0</span>, <span class="k">depth</span>)          <span class="c">// 先頭から depth 要素だけ取得</span>
+      .map(<span class="t">String</span>)              <span class="c">// 文字列に変換</span>
+      .filter(<span class="k">s</span> => <span class="k">s</span>.length > <span class="n">0</span>); <span class="c">// 空文字除去</span>
+    <span class="kw">return</span> <span class="k">parts</span>.length > <span class="n">0</span>
+      ? <span class="k">parts</span>.join(<span class="s">' / '</span>)        <span class="c">// ' / ' で結合</span>
+      : <span class="k">UNGROUPED_ID</span>;            <span class="c">// 空の場合は未分類</span>
+  }
+  <span class="c">// 配列でない場合は従来通り String(val) を返す</span>
+  <span class="kw">return</span> (<span class="k">val</span> !== <span class="t">undefined</span> &amp;&amp; <span class="k">val</span> !== <span class="t">null</span>)
+    ? <span class="t">String</span>(<span class="k">val</span>)
+    : <span class="k">UNGROUPED_ID</span>;
+}</pre>
+
+  <h3>具体的な変換例</h3>
+  <div class="resolver-demo">
+    <div style="font-size:0.8rem;color:var(--muted);margin-bottom:14px;font-weight:700;">
+      section: ['施設・環境管理', 'オフィス移転'] の場合
+    </div>
+
+    <div class="resolver-row">
+      <span class="resolver-label">depth = 1</span>
+      <span class="resolver-input">['施設・環境管理', 'オフィス移転'].slice(0,1)</span>
+      <span class="resolver-arrow">→</span>
+      <span class="resolver-output">'施設・環境管理'</span>
+    </div>
+    <div class="resolver-row">
+      <span class="resolver-label">depth = 2</span>
+      <span class="resolver-input">['施設・環境管理', 'オフィス移転'].slice(0,2)</span>
+      <span class="resolver-arrow">→</span>
+      <span class="resolver-output">'施設・環境管理 / オフィス移転'</span>
+    </div>
+    <div class="resolver-row">
+      <span class="resolver-label">depth = 3</span>
+      <span class="resolver-input">['施設・環境管理', 'オフィス移転'].slice(0,3)</span>
+      <span class="resolver-arrow">→</span>
+      <span class="resolver-output">'施設・環境管理 / オフィス移転'</span>
+    </div>
+  </div>
+
+  <div class="callout tip">
+    <span class="callout-icon">✅</span>
+    <div>
+      depth が配列の長さを超えた場合は <strong>全要素を結合</strong>します（エラーにはなりません）。
+      配列が空の場合は <code>UNGROUPED_ID = '__ungrouped__'</code> が返り、
+      「未分類」グループとして表示されます。
+    </div>
+  </div>
+
+  <h3>深度によるグループ数の変化</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>sectionDepth</th>
+        <th>生成されるグループ数</th>
+        <th>グループIDの例</th>
+        <th>用途</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>1</strong></td>
+        <td>4グループ</td>
+        <td><code>'施設・環境管理'</code></td>
+        <td>全体俯瞰・大分類での管理</td>
+      </tr>
+      <tr>
+        <td><strong>2</strong>（既定値）</td>
+        <td>11グループ</td>
+        <td><code>'施設・環境管理 / オフィス移転'</code></td>
+        <td>標準的な業務分類での管理</td>
+      </tr>
+      <tr>
+        <td><strong>3以上</strong></td>
+        <td>11グループ（変化なし）</td>
+        <td><code>'施設・環境管理 / オフィス移転'</code></td>
+        <td>3階層以上のデータ追加時に効果</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>処理フロー（depth=2 の場合）</h3>
+  <div class="flow">
+    <div class="flow-box"><span class="k">card.section</span>
+= [<span class="s">'施設・環境管理'</span>,
+   <span class="s">'オフィス移転'</span>]</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box"><span class="kw">resolveGroupId</span>(val, <span class="n">2</span>)
+.slice(<span class="n">0</span>, <span class="n">2</span>)
+= [<span class="s">'施設・環境管理'</span>,
+   <span class="s">'オフィス移転'</span>]</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box">.join(<span class="s">' / '</span>)</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-result">'施設・環境管理 / オフィス移転'</div>
+  </div>
+</section>
+
+
+<!-- ═══ 4. ライブモック ═══ -->
+<section class="spec-section" id="live-mock">
+  <h2><span class="icon">🎮</span>ライブモック — 深度を切り替えて動作確認</h2>
+
+  <p>
+    実際のサンプルデータを使ってグルーピングの動作を確認できます。
+    <strong>深度ボタン</strong>を切り替えると、グループの分割粒度がリアルタイムで変わります。
+  </p>
+
+  <div class="mock-controls">
+    <label>sectionDepth：</label>
+    <div class="depth-btns">
+      <button class="depth-btn active" data-depth="1" onclick="setDepth(1)">1</button>
+      <button class="depth-btn" data-depth="2" onclick="setDepth(2)">2</button>
+    </div>
+    <div class="mock-info" id="mock-info">
+      <strong id="mock-group-count">—</strong> グループ、グループID例：
+      <code id="mock-id-example">—</code>
+    </div>
+  </div>
+
+  <div class="mock-board" id="mock-board">
+    <!-- JS で動的生成 -->
+  </div>
+</section>
+
+
+<!-- ═══ 5. フィールド定義 ═══ -->
+<section class="spec-section" id="field-def">
+  <h2><span class="icon">📋</span>フィールド定義 — sampleFieldDefinitions</h2>
+
+  <p>
+    <code>FieldDefinition</code> に <code>section</code> フィールドを追加しました。
+    <code>type: 'array'</code> を指定するとフィルタUIで配列フィールドとして扱われます。
+  </p>
+
+  <table>
+    <thead>
+      <tr><th>key</th><th>label</th><th>type</th><th>備考</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>title</code></td>
+        <td>タイトル</td>
+        <td><span class="field-type string">string</span></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td><code>status</code></td>
+        <td>ステータス</td>
+        <td><span class="field-type string">string</span></td>
+        <td>options あり（レーンフィルタに対応）</td>
+      </tr>
+      <tr>
+        <td><code>優先度</code></td>
+        <td>優先度</td>
+        <td><span class="field-type string">string</span></td>
+        <td>高 / 中 / 低</td>
+      </tr>
+      <tr>
+        <td><code>アサイン</code></td>
+        <td>アサイン</td>
+        <td><span class="field-type string">string</span></td>
+        <td>担当者一覧 options あり</td>
+      </tr>
+      <tr>
+        <td><code>試行回数</code></td>
+        <td>試行回数</td>
+        <td><span class="field-type number">number</span></td>
+        <td>「確認待ち」に移動するたびにインクリメント</td>
+      </tr>
+      <tr>
+        <td><code>tags</code></td>
+        <td>タグ</td>
+        <td><span class="field-type array">array</span></td>
+        <td>フラットな文字列配列</td>
+      </tr>
+      <tr style="background: #eff6ff;">
+        <td><strong><code>section</code></strong></td>
+        <td><strong>セクション</strong></td>
+        <td><span class="field-type array">array</span></td>
+        <td>
+          <span class="tag green">新規</span>
+          階層構造を表す文字列配列。<code>groupBy: 'section'</code> でグルーピング対象になる。
+        </td>
+      </tr>
+      <tr>
+        <td><code>相手先</code></td>
+        <td>相手先・連絡先</td>
+        <td><span class="field-type string">string</span></td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout info">
+    <span class="callout-icon">ℹ️</span>
+    <div>
+      <code>project</code> フィールドはサンプルデータから完全に削除しました。
+      フィルタ定義にも <code>project</code> エントリはありません。
+      移行前データとの互換性が必要な場合は、アプリ側で <code>project</code> → <code>section</code> の変換処理を追加してください。
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══ 6. 設定リファレンス ═══ -->
+<section class="spec-section" id="config">
+  <h2><span class="icon">⚙️</span>設定リファレンス</h2>
+
+  <h3>セクショングルーピングを有効にする最小設定</h3>
+  <pre><span class="kw">import</span> { <span class="k">sampleCards</span>, <span class="k">sampleLanes</span>, <span class="k">sampleGroups</span>, <span class="k">sampleFieldDefinitions</span> }
+  <span class="kw">from</span> <span class="s">'./sampleData.js'</span>;
+
+<span class="kw">const</span> <span class="k">config</span>: <span class="t">KanbanBoardConfig</span> = {
+  <span class="k">lanes</span>: <span class="k">sampleLanes</span>,
+  <span class="k">groups</span>: <span class="k">sampleGroups</span>,   <span class="c">// depth=2 用の GroupDefinition[]</span>
+  <span class="k">groupBy</span>: <span class="s">'section'</span>,     <span class="c">// section フィールドでグループ化</span>
+  <span class="k">sectionDepth</span>: <span class="n">2</span>,         <span class="c">// 第2階層まで表示（既定値）</span>
+};</pre>
+
+  <h3>sectionDepth の制約</h3>
+  <table>
+    <thead>
+      <tr><th>プロパティ</th><th>型</th><th>既定値</th><th>最小値</th><th>最大値</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>sectionDepth</code></td>
+        <td><code>number</code></td>
+        <td><strong>2</strong></td>
+        <td>1</td>
+        <td>制限なし（配列長を超えた場合は全要素を使用）</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>BoardSettingsPanel での操作</h3>
+  <p>
+    <code>groupBy === 'section'</code> のとき、⚙ 設定パネルに「セクション表示階層」コントロールが表示されます。
+    <strong>−</strong> ボタンで階層を減らし（最小 1）、<strong>+</strong> ボタンで増やします。
+    変更は即座に <code>onConfigChange</code> イベントで親に通知されます。
+  </p>
+
+  <pre><span class="c">// onConfigChange コールバックで受け取れる更新後の config</span>
+<span class="k">handleConfigChange</span>(<span class="k">event</span>: <span class="t">ConfigChangeEvent</span>) {
+  <span class="c">// event.config.sectionDepth が 1 または 2 に更新されている</span>
+  <span class="k">config</span> = <span class="k">event</span>.config;
+}</pre>
+
+  <h3>関連するファイル一覧</h3>
+  <table>
+    <thead>
+      <tr><th>ファイル</th><th>変更内容</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>src/lib/models/board.ts</code></td>
+        <td><code>sectionDepth?: number</code> を <code>KanbanBoardConfig</code> に追加</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/utils/cardDistribution.ts</code></td>
+        <td><code>resolveGroupId()</code> 追加。<code>distributeCardsByGroup</code> に <code>sectionDepth</code> パラメータ追加</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/components/KanbanBoard.svelte</code></td>
+        <td><code>sectionDepth</code> ローカルステート追加。<code>distributeCardsByGroup</code> と <code>currentConfig</code> に反映</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/components/BoardSettingsPanel.svelte</code></td>
+        <td>「セクション表示階層」の +/− コントロールを追加（<code>groupBy === 'section'</code> 時のみ表示）</td>
+      </tr>
+      <tr>
+        <td><code>demo/sampleData.ts</code></td>
+        <td>全カードの <code>project</code> を <code>section: string[]</code> に置換。<code>sampleGroups</code> を深度2用IDに更新</td>
+      </tr>
+      <tr>
+        <td><code>tests/unit/cardDistribution.test.ts</code></td>
+        <td><code>resolveGroupId</code> と配列フィールド depth 別グループ化のテストを追加（+8ケース）</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+</div><!-- .main -->
+
+<script>
+// ──────────────────────────────────────────────────────────────────
+// サンプルデータ（sampleData.ts の一部）
+// ──────────────────────────────────────────────────────────────────
+const SAMPLE_CARDS = [
+  // イベント・渉外 / 株主総会
+  { id:'agm-001', title:'会場予約確認（ホテルグランドH）',       status:'完了',  優先度:'高', アサイン:'田中（総務）', section:['イベント・渉外','株主総会'] },
+  { id:'agm-002', title:'招集通知の印刷・発送手配',             status:'進行中', 優先度:'高', アサイン:'田中（総務）', section:['イベント・渉外','株主総会'] },
+  { id:'agm-004', title:'当日スタッフ配置表の作成',             status:'未完了', 優先度:'中', アサイン:'佐藤（総務）', section:['イベント・渉外','株主総会'] },
+  { id:'agm-007', title:'議案書の最終校正',                     status:'レビュー',優先度:'高', アサイン:'田中（総務）', section:['イベント・渉外','株主総会'] },
+  // 施設・環境管理 / オフィス移転
+  { id:'mv-001',  title:'移転先ビル管理組合との内装工事調整',   status:'進行中', 優先度:'高', アサイン:'中村（施設）', section:['施設・環境管理','オフィス移転'] },
+  { id:'mv-002',  title:'現オフィス解約通知（3ヶ月前期限）',   status:'完了',  優先度:'高', アサイン:'中村（施設）', section:['施設・環境管理','オフィス移転'] },
+  { id:'mv-005',  title:'社員向け移転案内メールの作成・配信',   status:'未完了', 優先度:'中', アサイン:'田中（総務）', section:['施設・環境管理','オフィス移転'] },
+  { id:'mv-008',  title:'新オフィスレイアウト最終確定',         status:'レビュー',優先度:'中', アサイン:'中村（施設）', section:['施設・環境管理','オフィス移転'] },
+  // 施設・環境管理 / 防災・安全
+  { id:'sf-001',  title:'消防設備点検の日程調整',               status:'未完了', 優先度:'高', アサイン:'中村（施設）', section:['施設・環境管理','防災・安全'] },
+  { id:'sf-002',  title:'避難訓練の実施計画策定',               status:'進行中', 優先度:'高', アサイン:'中村（施設）', section:['施設・環境管理','防災・安全'] },
+  { id:'sf-003',  title:'防災備蓄品の賞味期限チェック',         status:'完了',  優先度:'中', アサイン:'佐藤（総務）', section:['施設・環境管理','防災・安全'] },
+  // 契約・調達管理 / Q3契約更新
+  { id:'ct-001',  title:'警備会社契約更新（7月末期限）',        status:'進行中', 優先度:'高', アサイン:'中村（施設）', section:['契約・調達管理','Q3契約更新'] },
+  { id:'ct-004',  title:'損害保険の見直し・更新',               status:'未完了', 優先度:'中', アサイン:'木村（法務）', section:['契約・調達管理','Q3契約更新'] },
+  { id:'ct-006',  title:'顧問弁護士委任契約の更新確認',         status:'完了',  優先度:'高', アサイン:'木村（法務）', section:['契約・調達管理','Q3契約更新'] },
+  // 契約・調達管理 / 備品・消耗品
+  { id:'sup-002', title:'コピー機リース更新交渉',               status:'進行中', 優先度:'高', アサイン:'田中（総務）', section:['契約・調達管理','備品・消耗品'] },
+  { id:'sup-004', title:'名刺発注（新入社員10名分）',           status:'完了',  優先度:'中', アサイン:'佐藤（総務）', section:['契約・調達管理','備品・消耗品'] },
+  { id:'sup-005', title:'給茶機フィルター交換依頼',             status:'未完了', 優先度:'低', アサイン:'佐藤（総務）', section:['契約・調達管理','備品・消耗品'] },
+  // イベント・渉外 / 社内イベント
+  { id:'ev-001',  title:'バーベキュー会場の予約',               status:'完了',  優先度:'高', アサイン:'鈴木（人事）', section:['イベント・渉外','社内イベント'] },
+  { id:'ev-003',  title:'ケータリング業者の手配',               status:'進行中', 優先度:'中', アサイン:'佐藤（総務）', section:['イベント・渉外','社内イベント'] },
+  { id:'ev-004',  title:'当日のタイムスケジュール作成',         status:'未完了', 優先度:'低', アサイン:'鈴木（人事）', section:['イベント・渉外','社内イベント'] },
+  // 人事・労務管理 / 慶弔・福利厚生
+  { id:'wb-001',  title:'社員結婚祝いギフト手配',               status:'完了',  優先度:'中', アサイン:'鈴木（人事）', section:['人事・労務管理','慶弔・福利厚生'] },
+  { id:'wb-003',  title:'健康保険組合との補助金申請',           status:'進行中', 優先度:'高', アサイン:'鈴木（人事）', section:['人事・労務管理','慶弔・福利厚生'] },
+  { id:'wb-007',  title:'永年勤続表彰の記念品選定',             status:'未完了', 優先度:'低', アサイン:'鈴木（人事）', section:['人事・労務管理','慶弔・福利厚生'] },
+  // イベント・渉外 / 来客・接待
+  { id:'hs-001',  title:'大手取引先T社来訪対応',               status:'完了',  優先度:'高', アサイン:'田中（総務）', section:['イベント・渉外','来客・接待'] },
+  { id:'hs-003',  title:'会議室年間予約カレンダーの整理',       status:'進行中', 優先度:'中', アサイン:'佐藤（総務）', section:['イベント・渉外','来客・接待'] },
+  { id:'hs-006',  title:'外国籍来客のための通訳手配',           status:'未完了', 優先度:'中', アサイン:'田中（総務）', section:['イベント・渉外','来客・接待'] },
+  { id:'hs-007',  title:'手土産（お中元）の選定',               status:'レビュー',優先度:'中', アサイン:'田中（総務）', section:['イベント・渉外','来客・接待'] },
+];
+
+const LANES = [
+  { id: 'todo',   title: '未着手',  status: '未完了'  },
+  { id: 'wip',    title: '対応中',  status: '進行中'  },
+  { id: 'review', title: '確認待ち', status: 'レビュー' },
+  { id: 'done',   title: '完了',    status: '完了'    },
+];
+
+// GroupDefinition for depth=2
+const GROUP_DEFS_D2 = [
+  { id: 'イベント・渉外 / 株主総会',       label: '📋 株主総会',       order: 1 },
+  { id: '施設・環境管理 / オフィス移転',   label: '🏢 オフィス移転',   order: 2 },
+  { id: '契約・調達管理 / 備品・消耗品',   label: '🖨 備品・消耗品',   order: 3 },
+  { id: 'イベント・渉外 / 社内イベント',   label: '🍺 社内イベント',   order: 4 },
+  { id: '契約・調達管理 / Q3契約更新',     label: '📝 Q3契約更新',     order: 5 },
+  { id: '施設・環境管理 / 防災・安全',     label: '🔥 防災・安全',     order: 6 },
+  { id: '人事・労務管理 / 慶弔・福利厚生', label: '🎁 慶弔・福利厚生', order: 7 },
+  { id: 'イベント・渉外 / 来客・接待',     label: '🤝 来客・接待',     order: 8 },
+];
+
+// ──────────────────────────────────────────────────────────────────
+// resolveGroupId の JS 実装（TypeScript 版と同等）
+// ──────────────────────────────────────────────────────────────────
+const UNGROUPED_ID = '__ungrouped__';
+
+function resolveGroupId(val, depth) {
+  if (Array.isArray(val)) {
+    const parts = val.slice(0, depth).map(String).filter(s => s.length > 0);
+    return parts.length > 0 ? parts.join(' / ') : UNGROUPED_ID;
+  }
+  return (val !== undefined && val !== null) ? String(val) : UNGROUPED_ID;
+}
+
+function distributeCardsByGroup(cards, depth) {
+  const groupMap = new Map(); // groupId → { todo:[], wip:[], review:[], done:[] }
+
+  for (const card of cards) {
+    const gid = resolveGroupId(card.section, depth);
+    if (!groupMap.has(gid)) groupMap.set(gid, { todo:[], wip:[], review:[], done:[] });
+    const laneKey = LANES.find(l => l.status === card.status)?.id ?? null;
+    if (laneKey) groupMap.get(gid)[laneKey].push(card);
+  }
+
+  // GroupDefinition order でソート
+  const defs = depth === 2 ? GROUP_DEFS_D2 : [];
+  const sorted = [...groupMap.keys()].sort((a, b) => {
+    const ao = defs.find(d => d.id === a)?.order ?? 999;
+    const bo = defs.find(d => d.id === b)?.order ?? 999;
+    return ao !== bo ? ao - bo : a.localeCompare(b, 'ja');
+  });
+
+  return sorted.map(gid => ({
+    id: gid,
+    label: defs.find(d => d.id === gid)?.label ?? gid,
+    lanes: groupMap.get(gid),
+  }));
+}
+
+// ──────────────────────────────────────────────────────────────────
+// レンダリング
+// ──────────────────────────────────────────────────────────────────
+let currentDepth = 1;
+
+function renderCard(card) {
+  return `<div class="mock-card">
+    <div class="mock-card-title" title="${esc(card.title)}">${esc(card.title)}</div>
+    <div class="mock-card-meta">
+      <span class="prio prio-${esc(card.優先度)}">${esc(card.優先度)}</span>
+      <span class="assignee">${esc(card.アサイン)}</span>
+    </div>
+  </div>`;
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderMock(depth) {
+  const groups = distributeCardsByGroup(SAMPLE_CARDS, depth);
+  const colWidth = `repeat(${LANES.length}, 1fr)`;
+  const totalCards = SAMPLE_CARDS.length;
+
+  // ヘッダー行
+  const headers = LANES.map(l =>
+    `<div class="mock-lane-header">${l.title}</div>`
+  ).join('');
+
+  // グループ行
+  const groupsHtml = groups.map(g => {
+    const lanesCols = LANES.map(l => {
+      const laneCards = g.lanes[l.id] ?? [];
+      const cardsHtml = laneCards.length > 0
+        ? laneCards.map(renderCard).join('')
+        : '<div class="empty-lane">—</div>';
+      return `<div class="mock-lane-col">${cardsHtml}</div>`;
+    }).join('');
+
+    const totalInGroup = LANES.reduce((s, l) => s + (g.lanes[l.id]?.length ?? 0), 0);
+
+    return `<div class="mock-group">
+      <div class="mock-group-header">
+        ${esc(g.label)}
+        <span class="group-count">${totalInGroup}</span>
+        <span class="mock-group-id">id: "${esc(g.id)}"</span>
+      </div>
+      <div class="mock-lanes-row" style="grid-template-columns:${colWidth}">${lanesCols}</div>
+    </div>`;
+  }).join('');
+
+  return `<div class="mock-lane-headers" style="grid-template-columns:${colWidth}">${headers}</div>
+    ${groupsHtml}`;
+}
+
+function setDepth(d) {
+  currentDepth = d;
+  document.querySelectorAll('.depth-btn').forEach(btn => {
+    btn.classList.toggle('active', Number(btn.dataset.depth) === d);
+  });
+
+  const board = document.getElementById('mock-board');
+  board.innerHTML = renderMock(d);
+
+  const groups = distributeCardsByGroup(SAMPLE_CARDS, d);
+  document.getElementById('mock-group-count').textContent = groups.length;
+  document.getElementById('mock-id-example').textContent = groups[0]?.id ?? '—';
+}
+
+// 初期レンダリング
+setDepth(1);
+</script>
+</body>
+</html>

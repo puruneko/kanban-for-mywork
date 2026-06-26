@@ -13,4 +13,6 @@ export type LaneDefinition = {
     filter: FilterGroup;
     updateRules: UpdateOperation[];
     order: number;
+    /** レーン列を表示するか。false のときは列を非表示にする。既定値: true。 */
+    visible?: boolean;
 };

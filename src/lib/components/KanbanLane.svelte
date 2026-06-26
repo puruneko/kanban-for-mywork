@@ -1,95 +1,193 @@
 <script lang="ts">
-    import { dndzone, type DndEvent } from 'svelte-dnd-action';
+    import { getContext } from 'svelte';
+    import { flip } from 'svelte/animate';
     import type { Snippet } from 'svelte';
     import type { CardData } from '../models/card.js';
     import type { LaneDefinition } from '../models/lane.js';
-    import type { CardMoveEvent } from '../models/events.js';
-    import { applyUpdateRules } from '../utils/ruleEngine.js';
+    import { DND_CONTEXT_KEY } from '../context/dndContext.svelte.js';
+    import type { DndContext } from '../context/dndContext.svelte.js';
     import KanbanCard from './KanbanCard.svelte';
 
     type Props = {
         lane: LaneDefinition;
         cards: CardData[];
-        allLanes: LaneDefinition[];
         cardSnippet?: Snippet<[CardData]>;
-        onCardMove?: (event: CardMoveEvent) => void;
-        onWarnings?: (warnings: CardMoveEvent['warnings']) => void;
         headerSnippet?: Snippet<[LaneDefinition]>;
+        /** 内部用: グループモード時のグループID */
+        groupId?: string;
+        /** グループモード時は false にして KanbanGroup 側の sticky ヘッダーバーに委ねる */
+        showHeader?: boolean;
     };
 
-    const { lane, cards, allLanes, cardSnippet, onCardMove, onWarnings, headerSnippet }: Props = $props();
+    const { lane, cards, cardSnippet, headerSnippet, groupId, showHeader = true }: Props = $props();
 
-    // dndzone用のアイテム（idが必要）
-    let items = $state<CardData[]>([]);
+    const dnd = getContext<DndContext>(DND_CONTEXT_KEY);
 
+    let laneEl: HTMLElement | null = $state(null);
+    let laneBodyEl: HTMLElement | null = $state(null);
+
+    // グループモードでは同じ lane.id が複数グループに存在するため groupId も渡す
     $effect(() => {
-        items = cards.map(c => ({ ...c }));
+        if (!laneEl || !laneBodyEl) return;
+        const lid = lane.id;
+        const gid = groupId;
+        dnd.registerLane(lid, gid, laneEl, laneBodyEl);
+        return () => dnd.unregisterLane(lid, gid);
     });
 
-    function handleConsider(e: CustomEvent<DndEvent<CardData>>) {
-        items = e.detail.items;
-    }
+    // --- ドロップ後の順序保持 ---
+    // _stableOrder: カード ID の配列。非リアクティブで循環依存を防ぐ。
+    let _stableOrder: string[] = cards.map(c => c.id);
+    // stableCards: テンプレートに渡すリアクティブな値
+    let stableCards = $state<CardData[]>([...cards]);
 
-    function handleFinalize(e: CustomEvent<DndEvent<CardData>>) {
-        const newItems = e.detail.items;
-        const draggedId = e.detail.info.id;
+    $effect(() => {
+        // dnd.lastDrop を先頭で読み、同一レーンドロップ時のリアクティブ追跡を確立する
+        const drop = dnd.lastDrop;
+        const cardMap = new Map(cards.map(c => [c.id, c]));
+        const incomingIds = new Set(cards.map(c => c.id));
+        const currentIds = new Set(_stableOrder);
 
-        // 新たに追加されたカード（他レーンから移動してきた）を検出
-        const wasHere = new Set(cards.map(c => c.id));
-        const draggedCard = newItems.find(c => c.id === draggedId);
+        const arrived = cards.map(c => c.id).filter(id => !currentIds.has(id));
 
-        if (draggedCard && !wasHere.has(draggedId)) {
-            // 移動元レーンを特定
-            const sourceLane = allLanes.find(l => l.id !== lane.id);
-            const sourceLaneId = sourceLane?.id ?? '';
+        if (arrived.length === 0) {
+            // 同一レーン内ドロップ: cards prop は変わらないが順序を更新する
+            const isSameLaneDrop =
+                drop !== null &&
+                drop.targetLaneId === lane.id &&
+                drop.targetGroupId === groupId &&
+                incomingIds.has(drop.cardId) &&
+                currentIds.has(drop.cardId);
 
-            // 更新ルールを適用
-            const { card: updatedCard, warnings } = applyUpdateRules(draggedCard, lane.updateRules);
-
-            if (warnings.length > 0) {
-                onWarnings?.(warnings);
+            if (isSameLaneDrop) {
+                // ゴーストカードが DOM に残った状態で insertIndex が算出されているため、
+                // ゴーストの元インデックスより後方の場合は 1 減算して補正する
+                const ghostIdx = _stableOrder.indexOf(drop.cardId);
+                let adjustedIdx = drop.insertIndex;
+                if (ghostIdx !== -1 && ghostIdx < adjustedIdx) adjustedIdx--;
+                const others = _stableOrder.filter(id => incomingIds.has(id) && id !== drop.cardId);
+                const insertIdx = Math.min(adjustedIdx, others.length);
+                _stableOrder = [...others.slice(0, insertIdx), drop.cardId, ...others.slice(insertIdx)];
+                dnd.clearLastDrop();
+            } else {
+                _stableOrder = _stableOrder.filter(id => incomingIds.has(id));
             }
-
-            onCardMove?.({
-                card: draggedCard,
-                updatedCard,
-                sourceLaneId,
-                targetLaneId: lane.id,
-                warnings,
-            });
+            stableCards = _stableOrder.map(id => cardMap.get(id)!);
+            return;
         }
 
-        items = newItems;
-    }
+        // 新しいカードが到着: DnD ドロップか外部追加かを判定
+        // グループモードでは targetGroupId まで一致確認して正しいレーンインスタンスを特定
+        const isDropTarget =
+            drop?.targetLaneId === lane.id &&
+            drop?.targetGroupId === groupId &&
+            arrived.includes(drop.cardId);
+
+        if (isDropTarget) {
+            const others = _stableOrder.filter(id => incomingIds.has(id) && id !== drop!.cardId);
+            const insertIdx = Math.min(drop!.insertIndex, others.length);
+            const otherArrived = arrived.filter(id => id !== drop!.cardId);
+            _stableOrder = [
+                ...others.slice(0, insertIdx),
+                drop!.cardId,
+                ...others.slice(insertIdx),
+                ...otherArrived,
+            ];
+            dnd.clearLastDrop();
+        } else {
+            // 外部からの追加（フィルター変更など）は末尾に追加
+            _stableOrder = [..._stableOrder.filter(id => incomingIds.has(id)), ...arrived];
+        }
+        stableCards = _stableOrder.map(id => cardMap.get(id)!);
+    });
+
+    // ドラッグ中にこのレーンがドラッグ元かどうか（ゴースト表示判定に使用）
+    const isSourceDuringDrag = $derived(
+        dnd.phase === 'dragging' &&
+        dnd.sourceLaneId === lane.id &&
+        dnd.sourceGroupId === groupId
+    );
+
+    // --- 挿入インジケーター（絶対座標オーバーレイ）---
+    // PLACEHOLDER を card リストに挿入するとカードが上下にずれるため、
+    // DOM 座標から計算した top 値で絶対配置する。
+    let insertIndicatorY = $state<number | null>(null);
+
+    $effect(() => {
+        const isTarget =
+            dnd.phase === 'dragging' &&
+            dnd.targetLaneId === lane.id &&
+            dnd.targetGroupId === groupId;
+
+        if (!isTarget || dnd.insertIndex === null || !laneBodyEl) {
+            insertIndicatorY = null;
+            return;
+        }
+
+        const idx = dnd.insertIndex;
+        // [data-card-id] はゴーストカード含む実 DOM 上のカード要素
+        const cardEls = Array.from(laneBodyEl.querySelectorAll('[data-card-id]')) as HTMLElement[];
+        const prevCard = idx > 0 ? (cardEls[idx - 1] ?? null) : null;
+        const nextCard = cardEls[idx] ?? null;
+
+        if (!prevCard && !nextCard) {
+            insertIndicatorY = 0;
+        } else if (!prevCard) {
+            insertIndicatorY = nextCard!.offsetTop;
+        } else if (!nextCard) {
+            insertIndicatorY = prevCard.offsetTop + prevCard.offsetHeight;
+        } else {
+            // 前後カードの gap 中点に配置
+            insertIndicatorY = Math.round(
+                (prevCard.offsetTop + prevCard.offsetHeight + nextCard.offsetTop) / 2
+            );
+        }
+    });
 </script>
 
-<div class="kanban-lane" data-lane-id={lane.id}>
-    <div class="kanban-lane-header">
-        {#if headerSnippet}
-            {@render headerSnippet(lane)}
-        {:else}
-            <span class="kanban-lane-title">{lane.title}</span>
-            <span class="kanban-lane-count">{cards.length}</span>
-        {/if}
-    </div>
-    <div
-        class="kanban-lane-body"
-        use:dndzone={{ items, flipDurationMs: 150, dropTargetStyle: {} }}
-        onconsider={handleConsider}
-        onfinalize={handleFinalize}
-    >
-        {#each items as card (card.id)}
-            <KanbanCard {card} {cardSnippet} />
+<div class="kanban-lane" data-lane-id={lane.id} bind:this={laneEl}>
+    {#if showHeader}
+        <div class="kanban-lane-header">
+            {#if headerSnippet}
+                {@render headerSnippet(lane)}
+            {:else}
+                <span class="kanban-lane-title">{lane.title}</span>
+                <span class="kanban-lane-count">{stableCards.length}</span>
+            {/if}
+        </div>
+    {/if}
+    <div class="kanban-lane-body" bind:this={laneBodyEl}>
+        {#each stableCards as card (card.id)}
+            <div animate:flip={{ duration: 150 }}>
+                {#if card.id === dnd.draggedCardId && isSourceDuringDrag}
+                    <div class="kanban-card-source-ghost">
+                        <KanbanCard {card} {cardSnippet} sourceLaneId={lane.id} {groupId} />
+                    </div>
+                {:else}
+                    <KanbanCard {card} {cardSnippet} sourceLaneId={lane.id} {groupId} />
+                {/if}
+            </div>
         {/each}
+        {#if insertIndicatorY !== null}
+            <div
+                class="kanban-insertion-indicator"
+                style="top: {insertIndicatorY}px"
+                aria-hidden="true"
+            ></div>
+        {/if}
     </div>
 </div>
 
 <style>
     .kanban-lane {
+        /* box-sizing: border-box にすることで getBoundingClientRect().width が
+         * CSS の width 値と一致し、KanbanGroup の ResizeObserver 計測と整合する。 */
+        box-sizing: border-box;
         display: flex;
         flex-direction: column;
         width: var(--kanban-lane-width, 280px);
         min-width: var(--kanban-lane-width, 280px);
+        flex-shrink: 0;
         background: var(--kanban-lane-bg, #f8fafc);
         border: 1px solid var(--kanban-lane-border, #e2e8f0);
         border-radius: var(--kanban-lane-radius, 8px);
@@ -128,6 +226,25 @@
         padding: var(--kanban-lane-padding, 10px);
         flex: 1;
         min-height: 60px;
+        max-height: var(--kanban-lane-body-max-height, none);
         overflow-y: auto;
+        position: relative;
+    }
+
+    .kanban-insertion-indicator {
+        position: absolute;
+        left: var(--kanban-lane-padding, 10px);
+        right: var(--kanban-lane-padding, 10px);
+        height: 3px;
+        border-radius: 2px;
+        background: var(--kanban-insertion-color, #3b82f6);
+        pointer-events: none;
+        transform: translateY(-50%);
+        z-index: 10;
+    }
+
+    .kanban-card-source-ghost {
+        opacity: 0.3;
+        pointer-events: none;
     }
 </style>

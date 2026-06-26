@@ -5,3 +5,6 @@ export { default as FilterBar } from './FilterBar.svelte';
 export { default as FilterBuilder } from './FilterBuilder.svelte';
 export { default as LaneDefinitionBar } from './LaneDefinitionBar.svelte';
 export { default as UpdateRuleEditor } from './UpdateRuleEditor.svelte';
+export { default as KanbanGroup } from './KanbanGroup.svelte';
+export { default as BoardSettingsPanel } from './BoardSettingsPanel.svelte';
+export { default as LaneSettingsPanel } from './LaneSettingsPanel.svelte';

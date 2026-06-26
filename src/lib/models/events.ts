@@ -10,6 +10,12 @@ export type CardMoveEvent = {
     sourceLaneId: string;
     targetLaneId: string;
     warnings: RuleWarning[];
+    /**
+     * 移動によってカードの状態が変化したか。
+     * true: 異なるレーンへ移動（updateRules 適用済み）。
+     * false: 同じレーンへのドロップ（データ更新不要）。
+     */
+    stateChanged: boolean;
 };
 
 /** ボード設定が変更された時のイベント */

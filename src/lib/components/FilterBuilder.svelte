@@ -48,11 +48,6 @@
         onChange({ ...filter, conditions: [...filter.conditions, newCond] });
     }
 
-    function addGroup() {
-        const newGroup: FilterGroup = { logic: 'and', conditions: [] };
-        onChange({ ...filter, conditions: [...filter.conditions, newGroup] });
-    }
-
     function removeCondition(index: number) {
         const conditions = filter.conditions.filter((_, i) => i !== index);
         onChange({ ...filter, conditions });
@@ -166,7 +161,6 @@
 
     <div class="filter-actions">
         <button class="add-btn" onclick={addCondition}>+ 条件</button>
-        <button class="add-btn" onclick={addGroup}>+ グループ</button>
     </div>
 </div>
 
@@ -204,7 +198,7 @@
         border-radius: 4px;
         background: transparent;
         cursor: pointer;
-        color: #64748b;
+        color: var(--kanban-text-secondary, #64748b);
     }
 
     .logic-btn.active {
@@ -239,7 +233,8 @@
         border: 1px solid var(--kanban-filter-border, #e2e8f0);
         border-radius: 4px;
         font-size: 0.82rem;
-        background: #ffffff;
+        background: var(--kanban-surface, #ffffff);
+        color: var(--kanban-text-primary, #1e293b);
     }
 
     .key-select,
@@ -256,15 +251,15 @@
         padding: 3px 7px;
         border: none;
         background: transparent;
-        color: #94a3b8;
+        color: var(--kanban-text-muted, #94a3b8);
         cursor: pointer;
         font-size: 0.8rem;
         border-radius: 3px;
     }
 
     .remove-btn:hover {
-        background: #fee2e2;
-        color: #ef4444;
+        background: var(--kanban-danger-bg, #fee2e2);
+        color: var(--kanban-danger, #ef4444);
     }
 
     .filter-actions {
@@ -279,10 +274,10 @@
         border-radius: 4px;
         background: transparent;
         cursor: pointer;
-        color: #64748b;
+        color: var(--kanban-text-secondary, #64748b);
     }
 
     .add-btn:hover {
-        background: #f1f5f9;
+        background: var(--kanban-btn-hover-bg, #f1f5f9);
     }
 </style>

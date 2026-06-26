@@ -26,9 +26,7 @@
         "vite": "^7.3.1",
         "vitest": "^4.0.18"
     },
-    "dependencies": {
-        "svelte-dnd-action": "^0.9.69"
-    },
+    "dependencies": {},
     "peerDependencies": {
         "svelte": "^5.0.0"
     }
