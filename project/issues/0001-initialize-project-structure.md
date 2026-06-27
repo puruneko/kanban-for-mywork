@@ -1,6 +1,6 @@
 id: 0001
 title: Initialize governed project structure
-status: open
+status: closed
 type: chore
 priority: high
 assignee: unassigned

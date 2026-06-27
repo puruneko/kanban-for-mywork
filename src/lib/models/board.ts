@@ -33,4 +33,9 @@ export type KanbanBoardConfig = {
     laneLayout?: 'fit' | 'group-scroll';
     /** カラーテーマ。'dark'（既定）または 'light'。 */
     theme?: 'light' | 'dark';
+    /**
+     * カードの `description` フィールドをツールチップ表示するまでのホバー遅延（ms）。
+     * 既定値: 400。
+     */
+    tooltipDelay?: number;
 };

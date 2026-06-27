@@ -378,6 +378,77 @@ test.describe('個別スクロール: sticky 挙動確認', () => {
     });
 });
 
+// ── カード description ツールチップ ──────────────────────────────────────────
+
+test.describe('カード description ツールチップ', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('[data-lane-id="todo"]')).toBeVisible();
+    });
+
+    test('description を持つカードにホバーすると指定時間後にツールチップが表示される', async ({ page }) => {
+        // agm-001 は description を持つ（完了レーン）
+        const card = page.locator('[data-card-id="agm-001"]');
+        await expect(card).toBeVisible();
+
+        // ホバー開始（デフォルト 600ms 待ち）
+        await card.hover();
+        // ツールチップはまだ非表示のはず
+        await expect(page.locator('[role="tooltip"]')).not.toBeVisible();
+
+        // 遅延後にツールチップが出現する（700ms 待つ）
+        await page.waitForTimeout(700);
+        const tooltip = page.locator('[role="tooltip"]');
+        await expect(tooltip).toBeVisible();
+    });
+
+    test('ツールチップには description の内容が表示される', async ({ page }) => {
+        const card = page.locator('[data-card-id="agm-001"]');
+        await card.hover();
+        await page.waitForTimeout(700);
+
+        const tooltip = page.locator('[role="tooltip"]');
+        await expect(tooltip).toBeVisible();
+        await expect(tooltip).toContainText('6月15日に電話で確認済み');
+    });
+
+    test('ホバーを離すとツールチップが消える', async ({ page }) => {
+        const card = page.locator('[data-card-id="agm-001"]');
+        await card.hover();
+        await page.waitForTimeout(700);
+        await expect(page.locator('[role="tooltip"]')).toBeVisible();
+
+        // カードからマウスを離す
+        await page.mouse.move(0, 0);
+        await expect(page.locator('[role="tooltip"]')).not.toBeVisible();
+    });
+
+    test('description を持たないカードにホバーしてもツールチップは表示されない', async ({ page }) => {
+        // agm-004 は description なし
+        const card = page.locator('[data-card-id="agm-004"]');
+        await expect(card).toBeVisible();
+
+        await card.hover();
+        await page.waitForTimeout(700);
+        await expect(page.locator('[role="tooltip"]')).not.toBeVisible();
+    });
+
+    test('ツールチップは position fixed で他のカードのクリック領域を阻害しない（pointer-events: none）', async ({ page }) => {
+        const card = page.locator('[data-card-id="agm-001"]');
+        await card.hover();
+        await page.waitForTimeout(700);
+        await expect(page.locator('[role="tooltip"]')).toBeVisible();
+
+        // ツールチップの CSS pointer-events が none であることを確認
+        const pointerEvents = await page.locator('[role="tooltip"]').evaluate(
+            el => window.getComputedStyle(el).pointerEvents
+        );
+        expect(pointerEvents).toBe('none');
+    });
+});
+
+// ── グループモード: レーンヘッダー/ボディ アライメント ────────────────────────────
+
 test.describe('グループモード: レーンヘッダー/ボディ アライメント', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/');

@@ -16,6 +16,7 @@
     let scrollMode = $state<'unified' | 'individual'>('unified');
     let laneLayout = $state<'fit' | 'group-scroll'>('fit');
     let theme = $state<'light' | 'dark'>('dark');
+    let tooltipDelay = $state(400);
 
     const isGroupMode = $derived(!!config.groupBy);
     const isSectionGroupMode = $derived(isGroupMode && config.groupBy === 'section');
@@ -27,6 +28,7 @@
         scrollMode = config.scrollMode ?? 'unified';
         laneLayout = config.laneLayout ?? 'fit';
         theme = config.theme ?? 'dark';
+        tooltipDelay = config.tooltipDelay ?? 400;
     });
 
     function handleAllowCrossGroupMove() {
@@ -58,6 +60,12 @@
     function handleTheme() {
         theme = theme === 'dark' ? 'light' : 'dark';
         onChange?.({ ...config, theme });
+    }
+
+    function handleTooltipDelay(delta: number) {
+        const next = Math.max(100, tooltipDelay + delta);
+        tooltipDelay = next;
+        onChange?.({ ...config, tooltipDelay: next });
     }
 </script>
 
@@ -104,6 +112,14 @@
                 >
                     {cardTitleMultiline ? '複数行' : '1行'}
                 </button>
+            </div>
+            <div class="settings-row">
+                <span class="settings-label">ホバー遅延</span>
+                <div class="depth-control">
+                    <button class="depth-btn" onclick={() => handleTooltipDelay(-100)} disabled={tooltipDelay <= 100}>−</button>
+                    <span class="depth-value">{tooltipDelay}ms</span>
+                    <button class="depth-btn" onclick={() => handleTooltipDelay(100)}>+</button>
+                </div>
             </div>
             <hr class="settings-divider" />
             <p class="settings-section-label">グルーピング設定</p>
@@ -315,7 +331,7 @@
     }
 
     .depth-value {
-        min-width: 20px;
+        min-width: 44px;
         text-align: center;
         font-size: 0.82rem;
         font-weight: 700;

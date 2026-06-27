@@ -1,6 +1,6 @@
 id: 0014
 title: UX改善 — クリック誤発火防止・状態変化なし移動通知・レーン設定UI
-status: open
+status: closed
 type: enhancement
 priority: high
 assignee: unassigned

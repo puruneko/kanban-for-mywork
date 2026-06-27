@@ -11,6 +11,8 @@
     import { distributeCards, distributeCardsByGroup, buildGroupTree, UNGROUPED_ID } from '../utils/cardDistribution.js';
     import { applyUpdateRules } from '../utils/ruleEngine.js';
     import { createDndContext, DND_CONTEXT_KEY } from '../context/dndContext.svelte.js';
+    import { BOARD_CONTEXT_KEY } from '../context/boardContext.js';
+    import type { BoardContext } from '../context/boardContext.js';
     import KanbanLane from './KanbanLane.svelte';
     import KanbanGroup from './KanbanGroup.svelte';
     import KanbanGroupTree from './KanbanGroupTree.svelte';
@@ -42,6 +44,13 @@
 
     const dnd = createDndContext();
     setContext(DND_CONTEXT_KEY, dnd);
+
+    // tooltipDelay はローカル状態で管理し、設定変更に追従できるようゲッターで公開する
+    let tooltipDelay = $state(config.tooltipDelay ?? 400);
+    const boardCtx: BoardContext = {
+        get tooltipDelay() { return tooltipDelay; }
+    };
+    setContext(BOARD_CONTEXT_KEY, boardCtx);
 
     let boardEl: HTMLElement | null = $state(null);
 
@@ -110,6 +119,7 @@
         scrollMode = newConfig.scrollMode ?? 'unified';
         laneLayout = newConfig.laneLayout ?? 'fit';
         theme = newConfig.theme ?? 'dark';
+        tooltipDelay = newConfig.tooltipDelay ?? 400;
         onConfigChange?.({ config: newConfig });
     }
 
@@ -153,6 +163,7 @@
         scrollMode,
         laneLayout,
         theme,
+        tooltipDelay,
     });
 </script>
 

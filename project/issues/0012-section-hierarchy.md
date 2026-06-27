@@ -1,6 +1,6 @@
 id: 0012
 title: セクション階層によるカード分類とネスト表示
-status: open
+status: closed
 type: feature
 priority: high
 assignee: unassigned

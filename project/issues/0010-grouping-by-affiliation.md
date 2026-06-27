@@ -1,6 +1,6 @@
 id: 0010
 title: 所属（グループ）によるカード分類とスタック表示
-status: open
+status: closed
 type: feature
 priority: high
 assignee: unassigned

@@ -1,6 +1,6 @@
 id: 0011
 title: iframe・特殊パネル内での DnD 位置計算の自己完結再実装
-status: resolved
+status: closed
 type: refactor
 priority: high
 assignee: unassigned
