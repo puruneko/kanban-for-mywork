@@ -132,9 +132,7 @@
 
     .demo-board {
         flex: 1;
-        /* 方針 D: ホストがスクロールコンテナを担当し、ライブラリ内の sticky が
-         * このコンテナを基準として機能する。overflow: hidden から auto に変更。 */
-        overflow: auto;
+        overflow: hidden;
     }
 
     .demo-footer {
