@@ -11,9 +11,10 @@
         cardMap: Map<string, CardData[]>;
         cardSnippet?: Snippet<[CardData]>;
         laneLayout?: 'fit' | 'group-scroll';
+        scrollMode?: 'unified' | 'individual';
     };
 
-    const { groupId, groupLabel, lanes, cardMap, cardSnippet, laneLayout = 'fit' }: Props = $props();
+    const { groupId, groupLabel, lanes, cardMap, cardSnippet, laneLayout = 'fit', scrollMode = 'unified' }: Props = $props();
 
     let collapsed = $state(false);
     let groupLanesEl: HTMLElement | null = $state(null);
@@ -91,47 +92,98 @@
     class:collapsed
     class:lane-group-scroll={laneLayout === 'group-scroll'}
 >
-    <button
-        class="kanban-group-header"
-        onclick={() => (collapsed = !collapsed)}
-        aria-expanded={!collapsed}
-    >
-        <span class="kanban-group-chevron">{collapsed ? '▶' : '▼'}</span>
-        <span class="kanban-group-name">{groupLabel}</span>
-        <span class="kanban-group-count">{totalCount}件</span>
-        {#if collapsed}
-            <span class="kanban-group-collapsed-hint">（折り畳み中）</span>
-        {/if}
-    </button>
+    {#if scrollMode === 'unified'}
+        <!-- 方針 C: グループヘッダーとレーンタイトルバーを top: 0 の単一 sticky ブロックへ統合する -->
+        <div class="kanban-group-sticky-header">
+            <button
+                class="kanban-group-header"
+                onclick={() => (collapsed = !collapsed)}
+                aria-expanded={!collapsed}
+            >
+                <span class="kanban-group-chevron">{collapsed ? '▶' : '▼'}</span>
+                <span class="kanban-group-name">{groupLabel}</span>
+                <span class="kanban-group-count">{totalCount}件</span>
+                {#if collapsed}
+                    <span class="kanban-group-collapsed-hint">（折り畳み中）</span>
+                {/if}
+            </button>
 
-    {#if !collapsed}
-        <div class="kanban-group-body">
-            <div class="kanban-lane-headers-bar">
-                {#each lanes as lane, i (lane.id)}
-                    <div
-                        class="kanban-lane-header-cell"
-                        data-header-lane-id={lane.id}
-                        style:width={syncedWidths[i] != null ? `${syncedWidths[i]}px` : null}
-                        style:min-width={syncedWidths[i] != null ? `${syncedWidths[i]}px` : null}
-                    >
-                        <span class="kanban-lane-title">{lane.title}</span>
-                        <span class="kanban-lane-count">{cardMap.get(lane.id)?.length ?? 0}</span>
-                    </div>
-                {/each}
-            </div>
-
-            <div class="kanban-group-lanes" bind:this={groupLanesEl}>
-                {#each lanes as lane (lane.id)}
-                    <KanbanLane
-                        {lane}
-                        cards={cardMap.get(lane.id) ?? []}
-                        {groupId}
-                        {cardSnippet}
-                        showHeader={false}
-                    />
-                {/each}
-            </div>
+            {#if !collapsed}
+                <div class="kanban-lane-headers-bar">
+                    {#each lanes as lane, i (lane.id)}
+                        <div
+                            class="kanban-lane-header-cell"
+                            data-header-lane-id={lane.id}
+                            style:width={syncedWidths[i] != null ? `${syncedWidths[i]}px` : null}
+                            style:min-width={syncedWidths[i] != null ? `${syncedWidths[i]}px` : null}
+                        >
+                            <span class="kanban-lane-title">{lane.title}</span>
+                            <span class="kanban-lane-count">{cardMap.get(lane.id)?.length ?? 0}</span>
+                        </div>
+                    {/each}
+                </div>
+            {/if}
         </div>
+
+        {#if !collapsed}
+            <div class="kanban-group-body">
+                <div class="kanban-group-lanes" bind:this={groupLanesEl}>
+                    {#each lanes as lane (lane.id)}
+                        <KanbanLane
+                            {lane}
+                            cards={cardMap.get(lane.id) ?? []}
+                            {groupId}
+                            {cardSnippet}
+                            showHeader={false}
+                        />
+                    {/each}
+                </div>
+            </div>
+        {/if}
+    {:else}
+        <!-- 個別スクロールモード: グループヘッダーのみ sticky、レーンタイトルバーは body 内で横スクロールと連動 -->
+        <button
+            class="kanban-group-header"
+            onclick={() => (collapsed = !collapsed)}
+            aria-expanded={!collapsed}
+        >
+            <span class="kanban-group-chevron">{collapsed ? '▶' : '▼'}</span>
+            <span class="kanban-group-name">{groupLabel}</span>
+            <span class="kanban-group-count">{totalCount}件</span>
+            {#if collapsed}
+                <span class="kanban-group-collapsed-hint">（折り畳み中）</span>
+            {/if}
+        </button>
+
+        {#if !collapsed}
+            <div class="kanban-group-body">
+                <div class="kanban-lane-headers-bar">
+                    {#each lanes as lane, i (lane.id)}
+                        <div
+                            class="kanban-lane-header-cell"
+                            data-header-lane-id={lane.id}
+                            style:width={syncedWidths[i] != null ? `${syncedWidths[i]}px` : null}
+                            style:min-width={syncedWidths[i] != null ? `${syncedWidths[i]}px` : null}
+                        >
+                            <span class="kanban-lane-title">{lane.title}</span>
+                            <span class="kanban-lane-count">{cardMap.get(lane.id)?.length ?? 0}</span>
+                        </div>
+                    {/each}
+                </div>
+
+                <div class="kanban-group-lanes" bind:this={groupLanesEl}>
+                    {#each lanes as lane (lane.id)}
+                        <KanbanLane
+                            {lane}
+                            cards={cardMap.get(lane.id) ?? []}
+                            {groupId}
+                            {cardSnippet}
+                            showHeader={false}
+                        />
+                    {/each}
+                </div>
+            </div>
+        {/if}
     {/if}
 </div>
 
@@ -139,9 +191,22 @@
     .kanban-group {
         display: flex;
         flex-direction: column;
+        margin: 0;
     }
 
-    /* sticky: スクロール中もグループタイトルを上部に固定する */
+    /* 方針 C: グループヘッダーとレーンタイトルバーを包む単一 sticky コンテナ（統合スクロールモード用） */
+    .kanban-group-sticky-header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        /* 方針 B: 外部スタイルからの隔離 */
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        line-height: normal;
+    }
+
+    /* グループヘッダー（sticky コンテナ内では static、個別モードでは sticky） */
     .kanban-group-header {
         display: flex;
         align-items: center;
@@ -154,6 +219,14 @@
         cursor: pointer;
         text-align: left;
         transition: background 0.15s;
+        /* 方針B: 外部スタイルからの高さ隔離 */
+        box-sizing: border-box;
+        line-height: normal;
+        margin: 0;
+    }
+
+    /* 個別スクロールモードでは button 自体が sticky になる */
+    .kanban-group > .kanban-group-header {
         position: sticky;
         top: 0;
         z-index: 5;
@@ -163,7 +236,8 @@
         background: var(--kanban-group-header-hover-bg, #dce3ec);
     }
 
-    .kanban-group.collapsed .kanban-group-header {
+    .kanban-group.collapsed > .kanban-group-header,
+    .kanban-group.collapsed .kanban-group-sticky-header .kanban-group-header {
         border-bottom: 1px solid var(--kanban-group-border, #cbd5e1);
     }
 
@@ -201,6 +275,7 @@
     .kanban-group-body {
         overflow-x: auto;
         border-bottom: 1px solid var(--kanban-group-border, #e2e8f0);
+        margin: 0;
     }
 
     .kanban-group:last-child .kanban-group-body {
@@ -213,6 +288,10 @@
         padding: 6px var(--kanban-lanes-padding, 16px);
         background: var(--kanban-group-header-bg, #e8edf3);
         border-bottom: 2px solid var(--kanban-group-border, #e2e8f0);
+        /* 方針B: 外部スタイルからの高さ隔離 */
+        box-sizing: border-box;
+        line-height: normal;
+        margin: 0;
     }
 
     .kanban-lane-header-cell {
@@ -251,6 +330,7 @@
         /* stretch: グループ内の全レーンを最大高さに揃える */
         align-items: stretch;
         padding: 10px var(--kanban-lanes-padding, 16px) 14px;
+        margin: 0;
     }
 
     /* ── group-scroll モード ──────────────────────────────────────────

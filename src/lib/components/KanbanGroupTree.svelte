@@ -13,10 +13,11 @@
         cardSnippet?: Snippet<[CardData]>;
         getGroupLabel: (id: string) => string;
         laneLayout?: 'fit' | 'group-scroll';
+        scrollMode?: 'unified' | 'individual';
         depth?: number;
     };
 
-    const { node, lanes, groupCardMap, cardSnippet, getGroupLabel, laneLayout = 'fit', depth = 0 }: Props = $props();
+    const { node, lanes, groupCardMap, cardSnippet, getGroupLabel, laneLayout = 'fit', scrollMode = 'unified', depth = 0 }: Props = $props();
 
     // 仮想親ヘッダーの折り畳み状態
     let collapsed = $state(false);
@@ -48,6 +49,7 @@
         cardMap={groupCardMap.get(node.id) ?? new Map()}
         {cardSnippet}
         {laneLayout}
+        {scrollMode}
     />
 {:else if hasChildren}
     <!-- 直接カードはないが子グループを持つ仮想親ヘッダー -->
@@ -75,6 +77,7 @@
                 {cardSnippet}
                 {getGroupLabel}
                 {laneLayout}
+                {scrollMode}
                 depth={depth + 1}
             />
         {/each}
@@ -138,6 +141,9 @@
     .kanban-group-children {
         border-left: 3px solid var(--kanban-group-children-border, #93c5fd);
         margin-left: 18px;
+        margin-top: 0;
+        margin-right: 0;
+        margin-bottom: 0;
     }
 
     /* ネストが深くなるほど border-left を薄くする */

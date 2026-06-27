@@ -214,6 +214,7 @@
                         {cardSnippet}
                         {getGroupLabel}
                         {laneLayout}
+                        {scrollMode}
                     />
                 {/each}
             </div>
@@ -240,6 +241,9 @@
 </div>
 
 <style>
+    /* 方針B: 外部アプリのスタイルがライブラリ内に漏れ込まないよう隔離する。
+     * 寸法に影響する継承プロパティを明示的に初期化し、外部の素のセレクタ
+     * （div・* など）由来のスタイルによってレイアウトが変わらないようにする。 */
     .kanban-board {
         display: flex;
         flex-direction: column;
@@ -247,11 +251,25 @@
         position: relative;
         background: var(--kanban-bg, #f0f4f8);
         font-family: var(--kanban-font, system-ui, sans-serif);
+        box-sizing: border-box;
+        line-height: normal;
+        font-size: 14px;
+        margin: 0;
+        padding: 0;
+    }
+
+    /* 内部要素の box-sizing を統一する */
+    :global(.kanban-board *),
+    :global(.kanban-board *::before),
+    :global(.kanban-board *::after) {
+        box-sizing: border-box;
     }
 
     .kanban-toolbar {
         border-bottom: 1px solid var(--kanban-toolbar-border, #e2e8f0);
         background: var(--kanban-toolbar-bg, #ffffff);
+        margin: 0;
+        padding: 0;
     }
 
     .kanban-filter-row {
@@ -309,12 +327,16 @@
         flex-direction: column;
         flex: 1;
         overflow: auto;
+        margin: 0;
+        padding: 0;
     }
 
     .kanban-groups {
         display: flex;
         flex-direction: column;
         flex: 1;
+        margin: 0;
+        padding: 0;
     }
 
     /* ============================================================
@@ -415,31 +437,31 @@
     }
 
     /* === スクロールモード: 全体スクロール（既定） ===
-     * kanban-group-mode の overflow: auto が縦横両方のスクロールを担う。
-     * kanban-groups に width: max-content を付与してコンテンツ幅をスクロール
-     * コンテナに伝える。 */
+     * 方針 C: グループヘッダーとレーンタイトルバーは kanban-group-sticky-header として
+     * 単一の sticky ブロックへ統合済み。top: var(--kanban-group-header-height) への依存を排除。
+     * 方針 D（制約）: overflow-x: auto は Chrome でも縦 sticky 基準コンテナを確立するため、
+     * overflow-y: clip のみではページスクロール基準への変更が不可能。
+     * 外部アプリが高さ制約を与えてくれる場合（board に定義高さが伝わる場合）は
+     * kanban-group-mode が内部スクロールし sticky が機能する。
+     * kanban-group-mode の overflow: auto と width: max-content で横スクロールを実現する。 */
+    .kanban-board--scroll-unified .kanban-group-mode {
+        overflow: auto;
+    }
+
+    /* kanban-groups に width: max-content を付与してコンテンツ幅を横スクロールコンテナへ伝える */
     .kanban-board--scroll-unified .kanban-groups {
         width: max-content;
     }
 
-    /* 統合モードでは kanban-group-body が overflow コンテナにならないようにする。
-     * これにより kanban-group-mode が sticky の基準コンテキストになり、
-     * レーンヘッダーバーを縦スクロール時にも sticky にできる。 */
+    /* 統合モードでは kanban-group-body が横スクロールコンテナにならないようにする。
+     * kanban-group-mode が一元的にスクロールを担う。 */
     :global(.kanban-board--scroll-unified .kanban-group-body) {
         overflow-x: visible;
-        border-bottom: none; /* 統合モードは kanban-group-lanes の下の区切りは不要 */
+        border-bottom: none;
     }
 
     :global(.kanban-board--scroll-unified .kanban-group:last-child .kanban-group-body) {
         border-bottom: none;
-    }
-
-    /* 統合スクロール + fit モードのみ、レーンヘッダーバーを sticky にする。
-     * group-scroll モードでは max-height で収めたレーン body の上に常に表示されるため sticky 不要。 */
-    :global(.kanban-board--scroll-unified.kanban-board--lane-fit .kanban-lane-headers-bar) {
-        position: sticky;
-        top: var(--kanban-group-header-height, 44px);
-        z-index: 4;
     }
 
     /* === スクロールモード: 個別スクロール ===

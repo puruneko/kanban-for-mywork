@@ -150,6 +150,234 @@ async function assertLaneHeaderAlignment(
     }
 }
 
+// ── 外部スタイル汚染からのレイアウト隔離 ──────────────────────────────────────
+
+test.describe('外部スタイル汚染からのレイアウト隔離', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('[data-lane-id="todo"]')).toBeVisible();
+
+        await page.selectOption('#kanban-groupby-select', '優先度');
+        await expect(page.locator('.kanban-group-header').first()).toBeVisible();
+        await page.waitForTimeout(150);
+    });
+
+    test('外部 * セレクタによる box-sizing・line-height 汚染下でもヘッダーアライメントが維持される', async ({ page }) => {
+        await page.addStyleTag({
+            content: '* { box-sizing: content-box; line-height: 2.0; }'
+        });
+        await page.waitForTimeout(150);
+
+        await assertLaneHeaderAlignment(page);
+    });
+
+    test('外部 div セレクタによるマージン汚染下でもヘッダーアライメントが維持される', async ({ page }) => {
+        await page.addStyleTag({
+            content: 'div { margin: 8px; }'
+        });
+        await page.waitForTimeout(150);
+
+        await assertLaneHeaderAlignment(page);
+    });
+
+    test('外部 font-size 変更下でもヘッダーアライメントが維持される', async ({ page }) => {
+        await page.addStyleTag({
+            content: '* { font-size: 20px; }'
+        });
+        await page.waitForTimeout(150);
+
+        await assertLaneHeaderAlignment(page);
+    });
+});
+
+// ── sticky 挙動確認 ──────────────────────────────────────────────────────────
+
+/** レーンヘッダーバーがグループヘッダーの直下に sticky されているか検証 */
+async function assertStickyHeaderBarPosition(
+    page: import('@playwright/test').Page,
+    tolerancePx = 2
+) {
+    const groups = await page.locator('.kanban-group').all();
+    expect(groups.length, 'グループが1件以上表示される').toBeGreaterThan(0);
+
+    for (const group of groups) {
+        const isCollapsed = await group.getAttribute('class').then(c => c?.includes('collapsed') ?? false);
+        if (isCollapsed) continue;
+
+        const headerBar = group.locator('.kanban-lane-headers-bar').first();
+        const isVisible = await headerBar.isVisible();
+        if (!isVisible) continue;
+
+        const groupHeaderBox = await group.locator('.kanban-group-header').first().boundingBox();
+        const headerBarBox = await headerBar.boundingBox();
+
+        if (!groupHeaderBox || !headerBarBox) continue;
+
+        // レーンヘッダーバーの上端がグループヘッダーの下端と一致するか
+        // (sticky 固定時もスクロール前もこの関係が成立するはず)
+        const gap = headerBarBox.y - (groupHeaderBox.y + groupHeaderBox.height);
+        expect(
+            Math.abs(gap),
+            `グループヘッダー下端とレーンヘッダーバー上端の隙間: ${gap.toFixed(1)}px`
+        ).toBeLessThanOrEqual(tolerancePx);
+    }
+}
+
+test.describe('統合スクロール + fit モード: sticky 挙動確認', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('[data-lane-id="todo"]')).toBeVisible();
+
+        await page.selectOption('#kanban-groupby-select', '優先度');
+        await expect(page.locator('.kanban-group-header').first()).toBeVisible();
+        await page.waitForTimeout(150);
+    });
+
+    test('初期表示: グループヘッダー直下にレーンヘッダーバーが隙間なく表示される', async ({ page }) => {
+        await assertStickyHeaderBarPosition(page);
+    });
+
+    test('外部スタイル汚染下でもグループヘッダーとレーンヘッダーバーの位置関係が維持される', async ({ page }) => {
+        await page.addStyleTag({
+            content: '* { box-sizing: content-box; line-height: 2.0; } div { margin: 0; padding: 0; }'
+        });
+        await page.waitForTimeout(150);
+
+        await assertStickyHeaderBarPosition(page);
+    });
+
+    test('個別スクロールモード切り替え後もグループヘッダー直下にレーンヘッダーバーが表示される', async ({ page }) => {
+        await page.click('button[title="ボード設定"]');
+        await page.click('button:has-text("全体")');
+        await page.waitForTimeout(150);
+
+        await assertStickyHeaderBarPosition(page);
+    });
+
+    test('group-scroll レイアウト切り替え後もグループヘッダー直下にレーンヘッダーバーが表示される', async ({ page }) => {
+        await page.click('button[title="ボード設定"]');
+        await page.click('button:has-text("フィット")');
+        await page.waitForTimeout(150);
+
+        await assertStickyHeaderBarPosition(page);
+    });
+});
+
+// ── sticky 挙動: 高さ制約あり（デモ標準: demo-board が overflow: auto でスクロール） ─────
+
+test.describe('統合スクロール: 高さ制約ありでの sticky 挙動', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('[data-lane-id="todo"]')).toBeVisible();
+        await page.selectOption('#kanban-groupby-select', '優先度');
+        await expect(page.locator('.kanban-group-header').first()).toBeVisible();
+        await page.waitForTimeout(150);
+    });
+
+    test('グループヘッダーとレーンヘッダーバーが単一 sticky コンテナ内に存在する', async ({ page }) => {
+        const stickyHeader = page.locator('.kanban-group-sticky-header').first();
+        await expect(stickyHeader).toBeVisible();
+
+        const groupHeader = stickyHeader.locator('.kanban-group-header');
+        await expect(groupHeader).toBeVisible();
+
+        const laneHeadersBar = stickyHeader.locator('.kanban-lane-headers-bar');
+        await expect(laneHeadersBar).toBeVisible();
+    });
+
+    test('スクロール後もグループヘッダーが kanban-group-mode 上部に固定される', async ({ page }) => {
+        // kanban-group-mode が内部スクロールコンテナ（overflow: auto）
+        const groupModeHandle = await page.evaluateHandle(() =>
+            document.querySelector('.kanban-group-mode')
+        );
+        await page.evaluate((el) => { (el as HTMLElement).scrollTop = 300; }, groupModeHandle);
+        await page.waitForTimeout(100);
+
+        const stickyHeader = page.locator('.kanban-group-sticky-header').first();
+        const box = await stickyHeader.boundingBox();
+        expect(box).not.toBeNull();
+
+        // スクロール後、sticky ヘッダーの top は kanban-group-mode の visible top に一致する
+        const groupModeBox = await page.locator('.kanban-group-mode').boundingBox();
+        expect(groupModeBox).not.toBeNull();
+        const gap = box!.y - groupModeBox!.y;
+        expect(Math.abs(gap), `スクロール後の sticky ヘッダー位置ズレ: ${gap.toFixed(1)}px`).toBeLessThanOrEqual(4);
+    });
+});
+
+// ── sticky 挙動: 高さ制約なし（外部アプリ想定: ページスクロール） ─────────────────────
+
+test.describe('統合スクロール: 高さ制約なし（ページスクロール）での sticky 挙動', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('[data-lane-id="todo"]')).toBeVisible();
+
+        // 外部アプリの高さ制約なし環境を模擬: demo-app の高さ制約と overflow を除去
+        await page.addStyleTag({
+            content: `
+                .demo-app { height: auto !important; overflow: visible !important; }
+                .demo-board { overflow: visible !important; height: auto !important; }
+            `
+        });
+
+        await page.selectOption('#kanban-groupby-select', '優先度');
+        await expect(page.locator('.kanban-group-header').first()).toBeVisible();
+        await page.waitForTimeout(150);
+    });
+
+    test('グループヘッダーとレーンヘッダーバーが単一 sticky コンテナ内に存在する', async ({ page }) => {
+        const stickyHeader = page.locator('.kanban-group-sticky-header').first();
+        await expect(stickyHeader).toBeVisible();
+
+        const laneHeadersBar = stickyHeader.locator('.kanban-lane-headers-bar');
+        await expect(laneHeadersBar).toBeVisible();
+    });
+
+    test('高さ制約なし環境でグループヘッダーとレーンヘッダーバーが正しく隣接する（レイアウト崩れなし）', async ({ page }) => {
+        // 高さ制約なし環境でも、グループヘッダーとレーンヘッダーバーが隙間なく隣接していること
+        // （overflow コンテナの高さが 0 になってもオフセットズレによるレイアウト崩れが起きないこと）
+        await assertStickyHeaderBarPosition(page);
+    });
+
+    test('外部スタイル汚染下でもヘッダーアライメントが維持される', async ({ page }) => {
+        await page.addStyleTag({
+            content: '* { box-sizing: content-box; line-height: 2.0; } div { margin: 4px; }'
+        });
+        await page.waitForTimeout(150);
+        await assertLaneHeaderAlignment(page);
+    });
+});
+
+// ── 個別スクロールモードでの sticky 挙動 ──────────────────────────────────────────────
+
+test.describe('個別スクロール: sticky 挙動確認', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('[data-lane-id="todo"]')).toBeVisible();
+        await page.selectOption('#kanban-groupby-select', '優先度');
+        await expect(page.locator('.kanban-group-header').first()).toBeVisible();
+
+        // 個別スクロールモードへ切り替え
+        await page.click('button[title="ボード設定"]');
+        await page.click('button:has-text("全体")');
+        await page.waitForTimeout(150);
+    });
+
+    test('個別モードではグループヘッダーが kanban-group の直接子として sticky になる', async ({ page }) => {
+        // 個別モードでは .kanban-group-sticky-header は存在しない
+        const stickyContainers = page.locator('.kanban-group-sticky-header');
+        await expect(stickyContainers).toHaveCount(0);
+
+        // グループヘッダーは直接 sticky になる
+        const groupHeader = page.locator('.kanban-group > .kanban-group-header').first();
+        await expect(groupHeader).toBeVisible();
+    });
+
+    test('個別モードでレーンヘッダーバーとレーン本体の横スクロール整列が維持される', async ({ page }) => {
+        await assertLaneHeaderAlignment(page);
+    });
+});
+
 test.describe('グループモード: レーンヘッダー/ボディ アライメント', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/');
