@@ -6,7 +6,10 @@
     import type { LaneDefinition } from '../models/lane.js';
     import { DND_CONTEXT_KEY } from '../context/dndContext.svelte.js';
     import type { DndContext } from '../context/dndContext.svelte.js';
+    import { BOARD_CONTEXT_KEY } from '../context/boardContext.js';
+    import type { BoardContext } from '../context/boardContext.js';
     import KanbanCard from './KanbanCard.svelte';
+    import KanbanCardGroup from './KanbanCardGroup.svelte';
 
     type Props = {
         lane: LaneDefinition;
@@ -22,6 +25,11 @@
     const { lane, cards, cardSnippet, headerSnippet, groupId, showHeader = true }: Props = $props();
 
     const dnd = getContext<DndContext>(DND_CONTEXT_KEY);
+    const boardCtx = getContext<BoardContext | undefined>(BOARD_CONTEXT_KEY);
+
+    type RenderItem =
+        | { kind: 'root'; card: CardData; childCards: CardData[] }
+        | { kind: 'generated'; card: CardData };
 
     let laneEl: HTMLElement | null = $state(null);
     let laneBodyEl: HTMLElement | null = $state(null);
@@ -101,6 +109,22 @@
         stableCards = _stableOrder.map(id => cardMap.get(id)!);
     });
 
+    // ルートカード + 展開で生成されるカードグループをフラットに並べた描画リスト（0025）
+    const renderItems = $derived((): RenderItem[] => {
+        const cg = boardCtx?.cardGroupDisplay ?? false;
+        const items: RenderItem[] = [];
+        for (const card of stableCards) {
+            const childCards = boardCtx?.getChildCards(card.id) ?? [];
+            items.push({ kind: 'root', card, childCards });
+            if (cg) {
+                for (const g of (boardCtx?.getGeneratedGroups(card.id) ?? [])) {
+                    items.push({ kind: 'generated', card: g });
+                }
+            }
+        }
+        return items;
+    });
+
     // ドラッグ中にこのレーンがドラッグ元かどうか（ゴースト表示判定に使用）
     const isSourceDuringDrag = $derived(
         dnd.phase === 'dragging' &&
@@ -125,8 +149,7 @@
         }
 
         const idx = dnd.insertIndex;
-        // [data-card-id] はゴーストカード含む実 DOM 上のカード要素
-        const cardEls = Array.from(laneBodyEl.querySelectorAll('[data-card-id]')) as HTMLElement[];
+        const cardEls = Array.from(laneBodyEl.querySelectorAll('[data-lane-item]')) as HTMLElement[];
         const prevCard = idx > 0 ? (cardEls[idx - 1] ?? null) : null;
         const nextCard = cardEls[idx] ?? null;
 
@@ -157,14 +180,28 @@
         </div>
     {/if}
     <div class="kanban-lane-body" bind:this={laneBodyEl}>
-        {#each stableCards as card (card.id)}
-            <div animate:flip={{ duration: 150 }}>
-                {#if card.id === dnd.draggedCardId && isSourceDuringDrag}
+        {#each renderItems() as item (item.kind === 'root' ? item.card.id : 'gen-' + item.card.id)}
+            <div animate:flip={{ duration: 150 }} data-lane-item={item.kind === 'root' ? '' : undefined}>
+                {#if item.kind === 'generated'}
+                    <KanbanCardGroup
+                        parentCard={item.card}
+                        cards={boardCtx?.getChildCards(item.card.id) ?? []}
+                        {cardSnippet}
+                        sourceLaneId={lane.id}
+                        generated={true}
+                    />
+                {:else if item.card.id === dnd.draggedCardId && isSourceDuringDrag}
                     <div class="kanban-card-source-ghost">
-                        <KanbanCard {card} {cardSnippet} sourceLaneId={lane.id} {groupId} />
+                        {#if (boardCtx?.cardGroupDisplay ?? false) && item.childCards.length > 0}
+                            <KanbanCardGroup parentCard={item.card} cards={item.childCards} {cardSnippet} sourceLaneId={lane.id} generated={false} />
+                        {:else}
+                            <KanbanCard card={item.card} {cardSnippet} sourceLaneId={lane.id} {groupId} childCards={item.childCards} />
+                        {/if}
                     </div>
+                {:else if (boardCtx?.cardGroupDisplay ?? false) && item.childCards.length > 0}
+                    <KanbanCardGroup parentCard={item.card} cards={item.childCards} {cardSnippet} sourceLaneId={lane.id} generated={false} />
                 {:else}
-                    <KanbanCard {card} {cardSnippet} sourceLaneId={lane.id} {groupId} />
+                    <KanbanCard card={item.card} {cardSnippet} sourceLaneId={lane.id} {groupId} childCards={item.childCards} />
                 {/if}
             </div>
         {/each}

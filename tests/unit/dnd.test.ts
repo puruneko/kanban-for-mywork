@@ -16,7 +16,7 @@ function makeBodyEl(cardRects: { top: number; height: number }[]): HTMLElement {
     const el = document.createElement('div');
     for (const rect of cardRects) {
         const card = document.createElement('div');
-        card.setAttribute('data-card-id', `card-${Math.random()}`);
+        card.setAttribute('data-lane-item', '');
         vi.spyOn(card, 'getBoundingClientRect').mockReturnValue(
             mockRect({ top: rect.top, bottom: rect.top + rect.height, left: 0, right: 200 })
         );

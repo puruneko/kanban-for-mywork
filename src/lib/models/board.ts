@@ -15,11 +15,6 @@ export type KanbanBoardConfig = {
     /** カードタイトルを複数行表示するか。既定値: false（1行、はみ出しは省略記号）。 */
     cardTitleMultiline?: boolean;
     /**
-     * groupBy が配列型フィールド（section など）のとき、グループ ID に使う階層の深さ。
-     * 最小値 1、既定値 2。
-     */
-    sectionDepth?: number;
-    /**
      * グループモード時の横スクロール方式。
      * 'unified': 全グループを1つのスクロール領域として横スクロール（既定）。
      * 'individual': グループごとに独立した横スクロール。
@@ -38,4 +33,15 @@ export type KanbanBoardConfig = {
      * 既定値: 400。
      */
     tooltipDelay?: number;
+    /** 階層グルーピング時、グループ化に使う heading の最大レベル。最小 1、既定 2。 */
+    headingLevel?: number;
+    /** 階層グルーピング時、heading 直下でユニット段でも区切るか。既定 false。 */
+    showUnits?: boolean;
+    /** カードグループ表示（サブカードのインライン展開）を有効にするか。既定 false。 */
+    cardGroupDisplay?: boolean;
+    /**
+     * カードで表示する任意フィールドのキー一覧。
+     * 階層パスとタイトルは常に表示するためここに含めない。既定 []（全て非表示）。
+     */
+    visibleCardFields?: string[];
 };

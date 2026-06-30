@@ -8,9 +8,11 @@ export { default as LaneDefinitionBar } from "./lib/components/LaneDefinitionBar
 export { default as UpdateRuleEditor } from "./lib/components/UpdateRuleEditor.svelte"
 export { default as KanbanGroup } from "./lib/components/KanbanGroup.svelte"
 export { default as BoardSettingsPanel } from "./lib/components/BoardSettingsPanel.svelte"
+export { default as KanbanCardGroup } from "./lib/components/KanbanCardGroup.svelte"
+export { default as CardFieldSettingsPanel } from "./lib/components/CardFieldSettingsPanel.svelte"
 
 // Models
-export type { CardData } from "./lib/models/card.js"
+export type { CardData, HierarchySegment } from "./lib/models/card.js"
 export type {
     UpdateOperation,
     RuleWarning,
@@ -38,6 +40,17 @@ export { evaluateFilter } from "./lib/utils/filterEvaluator.js"
 export {
     distributeCards,
     distributeCardsByGroup,
+    distributeCardsByHierarchy,
     UNGROUPED_ID,
+    HIERARCHY_GROUP_BY,
+    resolveGroupId,
+    resolveHierarchyGroupId,
+    hierarchyGroupKind,
 } from "./lib/utils/cardDistribution.js"
-export { resolveGroupId } from "./lib/utils/cardDistribution.js"
+export {
+    buildChildrenMap,
+    hasChildren,
+    getChildren,
+    isRootCard,
+    getAffiliationLabels,
+} from "./lib/utils/cardTree.js"

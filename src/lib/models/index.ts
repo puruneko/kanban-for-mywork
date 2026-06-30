@@ -1,4 +1,4 @@
-export type { CardData } from './card.js';
+export type { CardData, HierarchySegment } from './card.js';
 export type { UpdateOperation, RuleWarning, RuleApplicationResult } from './updateRule.js';
 export type { ComparisonOperator, FilterCondition, FilterGroup } from './filter.js';
 export { isFilterGroup } from './filter.js';

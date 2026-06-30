@@ -8,3 +8,5 @@ export { default as UpdateRuleEditor } from './UpdateRuleEditor.svelte';
 export { default as KanbanGroup } from './KanbanGroup.svelte';
 export { default as BoardSettingsPanel } from './BoardSettingsPanel.svelte';
 export { default as LaneSettingsPanel } from './LaneSettingsPanel.svelte';
+export { default as KanbanCardGroup } from './KanbanCardGroup.svelte';
+export { default as CardFieldSettingsPanel } from './CardFieldSettingsPanel.svelte';

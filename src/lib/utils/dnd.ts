@@ -12,12 +12,14 @@ export type HitTestResult = {
 };
 
 export function findInsertIndex(laneBodyEl: HTMLElement, clientY: number): number {
-    const cards = Array.from(laneBodyEl.querySelectorAll('[data-card-id]')) as HTMLElement[];
-    for (let i = 0; i < cards.length; i++) {
-        const rect = cards[i].getBoundingClientRect();
+    // data-lane-item はレーン直下の各アイテムラッパーにのみ付与（生成グループは除く）。
+    // data-card-id は KanbanCardGroup 内のコンパクトカードにも付くため使用不可。
+    const items = Array.from(laneBodyEl.querySelectorAll('[data-lane-item]')) as HTMLElement[];
+    for (let i = 0; i < items.length; i++) {
+        const rect = items[i].getBoundingClientRect();
         if (clientY < rect.top + rect.height / 2) return i;
     }
-    return cards.length;
+    return items.length;
 }
 
 export function findTargetLane(

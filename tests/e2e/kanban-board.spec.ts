@@ -507,3 +507,66 @@ test.describe('グループモード: レーンヘッダー/ボディ アライ�
         await assertLaneHeaderAlignment(page);
     });
 });
+
+// ── カードグループ表示 ────────────────────────────────────────────────────────
+
+test.describe('カードグループ表示', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('[data-lane-id="todo"]')).toBeVisible();
+    });
+
+    test('カードグループ表示 OFF のとき展開ボタンが表示されない', async ({ page }) => {
+        const expandBtn = page.locator('[data-card-id="agm-002"] .kanban-card-expand');
+        await expect(expandBtn).not.toBeVisible();
+    });
+
+    test('カードグループ表示 ON にすると子カードを持つ親カードに展開ボタンが表示される', async ({ page }) => {
+        await page.locator('label:has-text("カードグループ") input[type="checkbox"]').check();
+        await page.waitForTimeout(100);
+        const expandBtn = page.locator('[data-card-id="agm-002"] .kanban-card-expand');
+        await expect(expandBtn).toBeVisible();
+    });
+
+    test('展開ボタンを押すとカードグループが表示される', async ({ page }) => {
+        await page.locator('label:has-text("カードグループ") input[type="checkbox"]').check();
+        await page.waitForTimeout(100);
+        await page.locator('[data-card-id="agm-002"] .kanban-card-expand').click();
+        await page.waitForTimeout(100);
+        const cardGroup = page.locator('[data-card-group-id="agm-002"]');
+        await expect(cardGroup).toBeVisible();
+        await expect(cardGroup.locator('[data-card-id="agm-002-a"]')).toBeVisible();
+        await expect(cardGroup.locator('[data-card-id="agm-002-b"]')).toBeVisible();
+    });
+
+    test('集約ボタン（×）を押すとカードグループが消える', async ({ page }) => {
+        await page.locator('label:has-text("カードグループ") input[type="checkbox"]').check();
+        await page.waitForTimeout(100);
+        await page.locator('[data-card-id="agm-002"] .kanban-card-expand').click();
+        await page.waitForTimeout(100);
+        const cardGroup = page.locator('[data-card-group-id="agm-002"]');
+        await expect(cardGroup).toBeVisible();
+        await cardGroup.locator('.kanban-card-group-close').click();
+        await page.waitForTimeout(100);
+        await expect(cardGroup).not.toBeVisible();
+    });
+
+    test('全展開ボタンを押すとサブカードを持つ全カードが展開される', async ({ page }) => {
+        await page.locator('label:has-text("カードグループ") input[type="checkbox"]').check();
+        await page.waitForTimeout(100);
+        await page.locator('button:has-text("全展開")').click();
+        await page.waitForTimeout(100);
+        await expect(page.locator('[data-card-group-id="agm-002"]')).toBeVisible();
+    });
+
+    test('全集約ボタンを押すとすべて集約される', async ({ page }) => {
+        await page.locator('label:has-text("カードグループ") input[type="checkbox"]').check();
+        await page.waitForTimeout(100);
+        await page.locator('button:has-text("全展開")').click();
+        await page.waitForTimeout(100);
+        await expect(page.locator('[data-card-group-id="agm-002"]')).toBeVisible();
+        await page.locator('button:has-text("全集約")').click();
+        await page.waitForTimeout(100);
+        await expect(page.locator('[data-card-group-id="agm-002"]')).not.toBeVisible();
+    });
+});

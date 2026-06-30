@@ -59,7 +59,7 @@
         aria-expanded={!collapsed}
     >
         <span class="kanban-section-chevron">{collapsed ? '▶' : '▼'}</span>
-        <span class="kanban-section-name">{getGroupLabel(node.id)}</span>
+        <span class="kanban-section-name" class:kanban-section-name--unit={node.segmentKind === 'unit'}>{getGroupLabel(node.id)}</span>
         <span class="kanban-section-count">{totalCount}件</span>
         {#if collapsed}
             <span class="kanban-section-collapsed-hint">（折り畳み中）</span>
@@ -116,6 +116,12 @@
         color: var(--kanban-group-label-color, #1e293b);
         letter-spacing: 0.03em;
         text-transform: none;
+    }
+
+    .kanban-section-name--unit {
+        font-size: 0.78rem;
+        font-weight: 600;
+        opacity: 0.85;
     }
 
     .kanban-section-count {

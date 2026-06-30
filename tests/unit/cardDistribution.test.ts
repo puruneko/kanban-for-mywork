@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { distributeCards, distributeCardsByGroup, buildGroupTree, resolveGroupId, UNGROUPED_ID } from '../../src/lib/utils/cardDistribution.js';
-import type { CardData } from '../../src/lib/models/card.js';
+import { distributeCards, distributeCardsByGroup, distributeCardsByHierarchy, buildGroupTree, resolveGroupId, resolveHierarchyGroupId, UNGROUPED_ID } from '../../src/lib/utils/cardDistribution.js';
+import type { CardData, HierarchySegment } from '../../src/lib/models/card.js';
 import type { LaneDefinition } from '../../src/lib/models/lane.js';
 import type { FilterGroup } from '../../src/lib/models/filter.js';
 import type { GroupDefinition } from '../../src/lib/models/group.js';
@@ -231,6 +231,104 @@ describe('distributeCardsByGroup — 配列フィールドの深度別グルー�
         const keys = [...result.keys()].filter(k => k !== UNGROUPED_ID);
         expect(keys[0]).toBe('イベント・渉外 / 株主総会');
         expect(keys[1]).toBe('施設・環境管理 / オフィス移転');
+    });
+});
+
+describe('resolveHierarchyGroupId', () => {
+    const h2: HierarchySegment[] = [
+        { type: 'heading', level: 1, name: 'A' },
+        { type: 'heading', level: 2, name: 'B' },
+    ];
+    const h2u: HierarchySegment[] = [
+        { type: 'heading', level: 1, name: 'A' },
+        { type: 'heading', level: 2, name: 'B' },
+        { type: 'unit', name: 'U' },
+    ];
+
+    it('heading のみ・headingLevel=2 → A / B', () => {
+        expect(resolveHierarchyGroupId(h2, 2, false)).toBe('A / B');
+    });
+
+    it('headingLevel=1 → A のみ', () => {
+        expect(resolveHierarchyGroupId(h2, 1, false)).toBe('A');
+    });
+
+    it('showUnits=true・unit が heading 直下 → A / B / U', () => {
+        expect(resolveHierarchyGroupId(h2u, 2, true)).toBe('A / B / U');
+    });
+
+    it('showUnits=false → unit は無視され A / B', () => {
+        expect(resolveHierarchyGroupId(h2u, 2, false)).toBe('A / B');
+    });
+
+    it('hierarchy 未設定 → UNGROUPED_ID', () => {
+        expect(resolveHierarchyGroupId(undefined, 2, false)).toBe(UNGROUPED_ID);
+    });
+
+    it('headingLevel が heading 段数を超える → 存在分のみ', () => {
+        expect(resolveHierarchyGroupId(h2, 5, false)).toBe('A / B');
+    });
+
+    it('空の hierarchy → UNGROUPED_ID', () => {
+        expect(resolveHierarchyGroupId([], 2, false)).toBe(UNGROUPED_ID);
+    });
+});
+
+describe('distributeCardsByHierarchy', () => {
+    const hierarchyCards: CardData[] = [
+        {
+            id: 'h1',
+            status: '未完了',
+            hierarchy: [
+                { type: 'heading', level: 1, name: 'A' },
+                { type: 'heading', level: 2, name: 'X' },
+            ],
+        },
+        {
+            id: 'h2',
+            status: '進行中',
+            hierarchy: [
+                { type: 'heading', level: 1, name: 'B' },
+                { type: 'heading', level: 2, name: 'Y' },
+            ],
+        },
+    ];
+
+    it('2 カードが別グループに分かれる', () => {
+        const { groupCardMap } = distributeCardsByHierarchy(hierarchyCards, lanes, 2, false);
+        expect(groupCardMap.has('A / X')).toBe(true);
+        expect(groupCardMap.has('B / Y')).toBe(true);
+        expect(groupCardMap.get('A / X')!.get('todo')!.map(c => c.id)).toEqual(['h1']);
+        expect(groupCardMap.get('B / Y')!.get('wip')!.map(c => c.id)).toEqual(['h2']);
+    });
+
+    it('segmentKindById に heading 種別が記録される', () => {
+        const { segmentKindById } = distributeCardsByHierarchy(hierarchyCards, lanes, 2, false);
+        expect(segmentKindById.get('A / X')).toBe('heading');
+        expect(segmentKindById.get('B / Y')).toBe('heading');
+    });
+
+    it('showUnits=true のとき unit グループが unit 種別になる', () => {
+        const unitCards: CardData[] = [
+            {
+                id: 'u1',
+                status: '未完了',
+                hierarchy: [
+                    { type: 'heading', level: 1, name: 'A' },
+                    { type: 'heading', level: 2, name: 'X' },
+                    { type: 'unit', name: 'U' },
+                ],
+            },
+        ];
+        const { groupCardMap, segmentKindById } = distributeCardsByHierarchy(unitCards, lanes, 2, true);
+        expect(groupCardMap.has('A / X / U')).toBe(true);
+        expect(segmentKindById.get('A / X / U')).toBe('unit');
+    });
+
+    it('hierarchy なしのカードは UNGROUPED_ID に入る', () => {
+        const noHierarchy: CardData[] = [{ id: 'n1', status: '未完了' }];
+        const { groupCardMap } = distributeCardsByHierarchy(noHierarchy, lanes, 2, false);
+        expect(groupCardMap.has(UNGROUPED_ID)).toBe(true);
     });
 });
 

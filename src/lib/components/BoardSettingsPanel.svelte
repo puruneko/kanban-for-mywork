@@ -5,26 +5,24 @@
         config: KanbanBoardConfig;
         onChange?: (config: KanbanBoardConfig) => void;
         onOpenLaneSettings?: () => void;
+        onOpenCardFieldSettings?: () => void;
     };
 
-    const { config, onChange, onOpenLaneSettings }: Props = $props();
+    const { config, onChange, onOpenLaneSettings, onOpenCardFieldSettings }: Props = $props();
 
     let open = $state(false);
     let allowCrossGroupMove = $state(false);
     let cardTitleMultiline = $state(false);
-    let sectionDepth = $state(2);
     let scrollMode = $state<'unified' | 'individual'>('unified');
     let laneLayout = $state<'fit' | 'group-scroll'>('fit');
     let theme = $state<'light' | 'dark'>('dark');
     let tooltipDelay = $state(400);
 
     const isGroupMode = $derived(!!config.groupBy);
-    const isSectionGroupMode = $derived(isGroupMode && config.groupBy === 'section');
 
     $effect(() => {
         allowCrossGroupMove = config.allowCrossGroupMove ?? false;
         cardTitleMultiline = config.cardTitleMultiline ?? false;
-        sectionDepth = config.sectionDepth ?? 2;
         scrollMode = config.scrollMode ?? 'unified';
         laneLayout = config.laneLayout ?? 'fit';
         theme = config.theme ?? 'dark';
@@ -39,12 +37,6 @@
     function handleCardTitleMultiline() {
         cardTitleMultiline = !cardTitleMultiline;
         onChange?.({ ...config, cardTitleMultiline });
-    }
-
-    function handleSectionDepth(delta: number) {
-        const next = Math.max(1, sectionDepth + delta);
-        sectionDepth = next;
-        onChange?.({ ...config, sectionDepth: next });
     }
 
     function handleScrollMode() {
@@ -100,6 +92,15 @@
                     設定…
                 </button>
             </div>
+            <div class="settings-row">
+                <span class="settings-label">カード表示項目</span>
+                <button
+                    class="lane-settings-btn"
+                    onclick={() => { open = false; onOpenCardFieldSettings?.(); }}
+                >
+                    設定…
+                </button>
+            </div>
             <hr class="settings-divider" />
             <div class="settings-row">
                 <span class="settings-label">タイトル表示</span>
@@ -123,14 +124,6 @@
             </div>
             <hr class="settings-divider" />
             <p class="settings-section-label">グルーピング設定</p>
-            <div class="settings-row" class:settings-row--disabled={!isSectionGroupMode}>
-                <span class="settings-label">セクション表示階層</span>
-                <div class="depth-control">
-                    <button class="depth-btn" onclick={() => handleSectionDepth(-1)} disabled={sectionDepth <= 1 || !isSectionGroupMode}>−</button>
-                    <span class="depth-value">{sectionDepth}</span>
-                    <button class="depth-btn" onclick={() => handleSectionDepth(1)} disabled={!isSectionGroupMode}>+</button>
-                </div>
-            </div>
             <div class="settings-row" class:settings-row--disabled={!isGroupMode}>
                 <span class="settings-label">横スクロール</span>
                 <button

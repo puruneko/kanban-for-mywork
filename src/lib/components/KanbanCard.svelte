@@ -6,6 +6,7 @@
     import type { DndContext } from '../context/dndContext.svelte.js';
     import { BOARD_CONTEXT_KEY } from '../context/boardContext.js';
     import type { BoardContext } from '../context/boardContext.js';
+    import CardAffiliation from './CardAffiliation.svelte';
 
     type Props = {
         card: CardData;
@@ -14,9 +15,15 @@
         sourceLaneId: string;
         /** 内部用: このカードが属するグループID（グループモード時） */
         groupId?: string;
+        /** このカードの直接の子カード（カードグループ表示用）。 */
+        childCards?: CardData[];
+        /** コンパクト表示（カードグループ内子カード用）。id・タイトル・ステータスのみ。 */
+        compact?: boolean;
+        /** 展開で生成されたカード（点線枠・フォーカス強調対象）。 */
+        generated?: boolean;
     };
 
-    const { card, cardSnippet, sourceLaneId, groupId }: Props = $props();
+    const { card, cardSnippet, sourceLaneId, groupId, childCards = [], compact = false, generated = false }: Props = $props();
 
     const dnd = getContext<DndContext>(DND_CONTEXT_KEY);
     const boardCtx = getContext<BoardContext | undefined>(BOARD_CONTEXT_KEY);
@@ -29,9 +36,21 @@
         typeof card.description === 'string' && card.description ? card.description : null
     );
     const tooltipDelay = $derived(boardCtx?.tooltipDelay ?? 400);
+    const affiliationLabels = $derived(boardCtx?.affiliationFor(card) ?? []);
+    const isExpanded = $derived(boardCtx?.expandedIds.has(card.id) ?? false);
+    const showExpandBtn = $derived((boardCtx?.cardGroupDisplay ?? false) && childCards.length > 0);
+    const isFocused = $derived(generated && boardCtx?.focusedCardId === card.id);
+    const compactStatus = $derived(typeof card.status === 'string' ? card.status : '');
 
     const TOOLTIP_WIDTH = 260;
     const MARGIN = 8;
+
+    // 生成カードのフォーカス強調とスクロール（0018-12）
+    $effect(() => {
+        if (!generated || !isFocused || !cardEl) return;
+        cardEl.focus();
+        cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
 
     // コンポーネント破棄時にtooltipを確実に除去する
     $effect(() => {
@@ -49,7 +68,6 @@
         const estimatedHeight = 120;
         const y = Math.min(rect.top, window.innerHeight - estimatedHeight - MARGIN);
 
-        // Shadow DOM内のCSS変数値をlight DOMへ引き継ぐ
         const cs = getComputedStyle(cardEl);
         const bg     = cs.getPropertyValue('--kanban-tooltip-bg').trim()     || '#1e293b';
         const color  = cs.getPropertyValue('--kanban-tooltip-color').trim()  || '#f1f5f9';
@@ -85,6 +103,7 @@
     }
 
     function handlePointerDown(e: PointerEvent) {
+        if (compact) return; // コンパクト表示はDnD不可
         if (!cardEl) return;
         clearTooltipTimer();
         removeBodyTooltip();
@@ -107,33 +126,103 @@
             hoverTimer = null;
         }
     }
+
+    function formatFieldValue(v: unknown): string {
+        if (typeof v === 'string') return v;
+        if (Array.isArray(v)) return v.map(String).join(', ');
+        return String(v);
+    }
 </script>
 
-<div
-    class="kanban-card"
-    data-card-id={card.id}
-    bind:this={cardEl}
-    onpointerdown={handlePointerDown}
-    onmouseenter={handleMouseEnter}
-    onmouseleave={handleMouseLeave}
->
-    {#if cardSnippet}
-        {@render cardSnippet(card)}
-    {:else}
-        <div class="kanban-card-default">
-            <span class="kanban-card-id">{card.id}</span>
-            {#each Object.entries(card) as [key, value]}
-                {#if key !== 'id' && typeof value === 'string'}
-                    <div class="kanban-card-field">
-                        <span class="kanban-card-key">{key}:</span>
-                        <span class="kanban-card-value">{value}</span>
-                    </div>
-                {/if}
-            {/each}
+{#if compact}
+    <!-- コンパクト表示（カードグループ内子カード） -->
+    <div
+        class="kanban-card kanban-card--compact"
+        class:kanban-card--generated={generated}
+        class:kanban-card--focused={isFocused}
+        class:kanban-card--expanded={isExpanded}
+        data-card-id={card.id}
+        bind:this={cardEl}
+        tabindex={generated ? -1 : undefined}
+        onblur={generated ? () => boardCtx?.setFocusedCard(undefined) : undefined}
+        onmouseenter={handleMouseEnter}
+        onmouseleave={handleMouseLeave}
+    >
+        <div class="kanban-card-title-row">
+            {#if showExpandBtn}
+                <button
+                    class="kanban-card-expand"
+                    onpointerdown={(e) => e.stopPropagation()}
+                    onclick={(e) => { e.stopPropagation(); boardCtx?.toggleExpand(card.id); }}
+                    aria-label={isExpanded ? '集約' : '展開'}
+                >
+                    {isExpanded ? '▾' : '▸'}
+                </button>
+            {:else}
+                <span class="kanban-card-expand-placeholder"></span>
+            {/if}
+            {#if compactStatus}
+                <span class="kanban-status-tag">{compactStatus}</span>
+            {/if}
+            <span class="kanban-card-title" class:kanban-card-title--expanded={isExpanded}>
+                {typeof card.title === 'string' ? card.title : card.id}
+            </span>
         </div>
-    {/if}
+    </div>
+{:else}
+    <!-- 通常表示 -->
+    <div
+        class="kanban-card"
+        class:kanban-card--expanded={isExpanded}
+        data-card-id={card.id}
+        bind:this={cardEl}
+        onpointerdown={handlePointerDown}
+        onmouseenter={handleMouseEnter}
+        onmouseleave={handleMouseLeave}
+        onclick={isExpanded ? () => boardCtx?.focusCardGroup(card.id) : undefined}
+    >
+        <CardAffiliation labels={affiliationLabels} />
 
-</div>
+        {#if cardSnippet}
+            {@render cardSnippet(card)}
+        {:else}
+            <div class="kanban-card-default">
+                {#if typeof card.title === 'string'}
+                    <div class="kanban-card-title-row">
+                        <span class="kanban-card-title">{card.title}</span>
+                        {#if showExpandBtn}
+                            <button
+                                class="kanban-card-expand"
+                                onpointerdown={(e) => e.stopPropagation()}
+                                onclick={(e) => { e.stopPropagation(); boardCtx?.toggleExpand(card.id); }}
+                                aria-label={isExpanded ? '集約' : '展開'}
+                            >
+                                {isExpanded ? '▾' : '▸'}
+                            </button>
+                        {/if}
+                    </div>
+                {:else if showExpandBtn}
+                    <button
+                        class="kanban-card-expand kanban-card-expand--standalone"
+                        onpointerdown={(e) => e.stopPropagation()}
+                        onclick={(e) => { e.stopPropagation(); boardCtx?.toggleExpand(card.id); }}
+                        aria-label={isExpanded ? '集約' : '展開'}
+                    >
+                        {isExpanded ? '▾' : '▸'}
+                    </button>
+                {/if}
+                {#each boardCtx?.visibleCardFields ?? [] as key}
+                    {#if key !== 'title' && card[key] !== undefined && card[key] !== null}
+                        <div class="kanban-card-field">
+                            <span class="kanban-card-key">{boardCtx?.fieldLabels.get(key) ?? key}:</span>
+                            <span class="kanban-card-value">{formatFieldValue(card[key])}</span>
+                        </div>
+                    {/if}
+                {/each}
+            </div>
+        {/if}
+    </div>
+{/if}
 
 <style>
     .kanban-card {
@@ -146,10 +235,36 @@
         touch-action: none;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
         transition: box-shadow 0.15s ease;
+        position: relative;
     }
 
     .kanban-card:active {
         cursor: grabbing;
+    }
+
+    /* 生成カード（展開で生成）: 点線・2倍太・間隔広め（0018-11） */
+    .kanban-card--generated {
+        border-style: dashed;
+        border-width: 2px;
+        cursor: default;
+    }
+
+    /* フォーカス強調: 3倍太（0018-12） */
+    .kanban-card--focused {
+        outline: 3px solid var(--kanban-accent, #3b82f6);
+        outline-offset: 1px;
+    }
+
+    .kanban-card--compact {
+        padding: 4px 8px;
+        cursor: default;
+        user-select: text;
+        touch-action: auto;
+        box-shadow: none;
+    }
+
+    .kanban-card--compact:active {
+        cursor: default;
     }
 
     .kanban-card-default {
@@ -177,6 +292,68 @@
 
     .kanban-card-value {
         color: var(--kanban-card-value-color, #1e293b);
+    }
+
+    .kanban-card--expanded .kanban-card-title {
+        text-decoration: underline;
+    }
+
+    .kanban-card-title--expanded {
+        text-decoration: underline;
+    }
+
+    .kanban-card-title-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .kanban-card-title {
+        flex: 1;
+        min-width: 0;
+        font-size: 0.85rem;
+        color: var(--kanban-card-value-color, #1e293b);
+        font-weight: 500;
+    }
+
+    .kanban-card-expand {
+        flex-shrink: 0;
+        background: none;
+        border: none;
+        color: var(--kanban-accent, #3b82f6);
+        cursor: pointer;
+        padding: 0 2px;
+        align-self: center;
+        height: 0.8em;
+        min-height: 16px;
+        font-size: 0.8em;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .kanban-card-expand--standalone {
+        display: block;
+        margin-left: auto;
+        height: auto;
+        min-height: auto;
+    }
+
+    .kanban-card-expand-placeholder {
+        display: inline-block;
+        width: 14px;
+        flex-shrink: 0;
+    }
+
+    .kanban-status-tag {
+        border-radius: 10px;
+        padding: 1px 8px;
+        font-size: 0.7rem;
+        background: var(--kanban-group-count-bg, #e2e8f0);
+        color: var(--kanban-group-count-color, #475569);
+        white-space: nowrap;
+        flex-shrink: 0;
     }
 
 </style>

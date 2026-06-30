@@ -1,10 +1,11 @@
-import type { CardData } from '../models/card.js';
+import type { CardData, HierarchySegment } from '../models/card.js';
 import type { LaneDefinition } from '../models/lane.js';
 import type { FilterGroup } from '../models/filter.js';
 import type { GroupDefinition } from '../models/group.js';
 import { evaluateFilter } from './filterEvaluator.js';
 
 export const UNGROUPED_ID = '__ungrouped__';
+export const HIERARCHY_GROUP_BY = '__hierarchy__';
 
 /** グループの階層ツリーノード。groups パラメータから自動構築される。 */
 export type GroupTreeNode = {
@@ -12,8 +13,133 @@ export type GroupTreeNode = {
     readonly id: string;
     /** このノード自身に直接カードが存在するか（groupCardMap に id が含まれるか）。 */
     readonly hasCards: boolean;
+    /** 'unit' のとき KanbanGroupTree が小さいラベルで描画する。既定 'heading'。 */
+    readonly segmentKind?: 'heading' | 'unit';
     readonly children: GroupTreeNode[];
 };
+
+/**
+ * カードの階層パスからグループ ID を生成する。
+ * - heading 段を先頭から headingLevel 個まで採用する。
+ * - showUnits=true のとき、採用した最後の heading 以降に連続する unit 段を続けて採用する。
+ * - 採用した段の name を ' / ' で連結したものをグループ ID とする。
+ * - 採用できる段が無い場合は UNGROUPED_ID を返す。
+ */
+export function resolveHierarchyGroupId(
+    hierarchy: HierarchySegment[] | undefined,
+    headingLevel: number,
+    showUnits: boolean
+): string {
+    if (!hierarchy || hierarchy.length === 0) return UNGROUPED_ID;
+    const parts: string[] = [];
+    let headingCount = 0;
+    let lastWasAcceptedHeading = false;
+    for (const seg of hierarchy) {
+        if (seg.type === 'heading') {
+            if (headingCount < headingLevel) {
+                parts.push(seg.name);
+                headingCount++;
+                lastWasAcceptedHeading = true;
+            } else {
+                break;
+            }
+        } else { // unit
+            if (showUnits && lastWasAcceptedHeading) {
+                parts.push(seg.name);
+            }
+        }
+    }
+    return parts.length > 0 ? parts.join(' / ') : UNGROUPED_ID;
+}
+
+/**
+ * resolveHierarchyGroupId が採用した最終段の type を返す。
+ * グループ ID が UNGROUPED_ID の場合は 'heading' を返す（小ラベルにしない）。
+ */
+export function hierarchyGroupKind(
+    hierarchy: HierarchySegment[] | undefined,
+    headingLevel: number,
+    showUnits: boolean
+): 'heading' | 'unit' {
+    if (!hierarchy || hierarchy.length === 0) return 'heading';
+    let lastKind: 'heading' | 'unit' = 'heading';
+    let headingCount = 0;
+    let lastWasAcceptedHeading = false;
+    for (const seg of hierarchy) {
+        if (seg.type === 'heading') {
+            if (headingCount < headingLevel) {
+                headingCount++;
+                lastWasAcceptedHeading = true;
+                lastKind = 'heading';
+            } else {
+                break;
+            }
+        } else { // unit
+            if (showUnits && lastWasAcceptedHeading) {
+                lastKind = 'unit';
+            }
+        }
+    }
+    return lastKind;
+}
+
+/**
+ * 階層パスベースでカードをグループ→レーンに配分する。
+ * distributeCardsByGroup と同じ構造の戻り値（Map<groupId, Map<laneId, CardData[]>>）。
+ * segmentKindById は各グループ ID の最終段種別を持ち buildGroupTree に渡す。
+ */
+export function distributeCardsByHierarchy(
+    cards: CardData[],
+    lanes: LaneDefinition[],
+    headingLevel: number,
+    showUnits: boolean,
+    groups?: GroupDefinition[],
+    globalFilter?: FilterGroup
+): { groupCardMap: Map<string, Map<string, CardData[]>>; segmentKindById: Map<string, 'heading' | 'unit'> } {
+    const result = new Map<string, Map<string, CardData[]>>();
+    const segmentKindById = new Map<string, 'heading' | 'unit'>();
+    const sortedLanes = [...lanes].sort((a, b) => a.order - b.order);
+
+    const filteredCards = globalFilter
+        ? cards.filter(card => evaluateFilter(card, globalFilter))
+        : cards;
+
+    const groupIds = new Set<string>();
+    for (const card of filteredCards) {
+        const id = resolveHierarchyGroupId(card.hierarchy, headingLevel, showUnits);
+        groupIds.add(id);
+        if (id !== UNGROUPED_ID) {
+            segmentKindById.set(id, hierarchyGroupKind(card.hierarchy, headingLevel, showUnits));
+        }
+    }
+
+    const sortedGroupIds = [...groupIds].sort((a, b) => {
+        const aOrder = groups?.find(g => g.id === a)?.order ?? (a === UNGROUPED_ID ? Infinity : 999);
+        const bOrder = groups?.find(g => g.id === b)?.order ?? (b === UNGROUPED_ID ? Infinity : 999);
+        return aOrder - bOrder;
+    });
+
+    for (const groupId of sortedGroupIds) {
+        const laneMap = new Map<string, CardData[]>();
+        for (const lane of sortedLanes) {
+            laneMap.set(lane.id, []);
+        }
+        result.set(groupId, laneMap);
+    }
+
+    for (const card of filteredCards) {
+        const groupId = resolveHierarchyGroupId(card.hierarchy, headingLevel, showUnits);
+        const laneMap = result.get(groupId)!;
+        for (const lane of sortedLanes) {
+            if (evaluateFilter(card, lane.filter)) {
+                laneMap.get(lane.id)!.push(card);
+                break;
+            }
+        }
+    }
+
+    return { groupCardMap: result, segmentKindById };
+}
 
 /**
  * カードのフィールド値からグループ ID を解決する。
@@ -134,10 +260,11 @@ export function distributeCardsByGroup(
  */
 export function buildGroupTree(
     groupCardMap: Map<string, unknown>,
-    groups?: GroupDefinition[]
+    groups?: GroupDefinition[],
+    segmentKindById?: Map<string, 'heading' | 'unit'>
 ): GroupTreeNode[] {
     const allIds = [...groupCardMap.keys()];
-    return _buildTreeLevel('', allIds, groups);
+    return _buildTreeLevel('', allIds, groups, segmentKindById);
 }
 
 function _effectiveOrder(id: string, groups?: GroupDefinition[]): number {
@@ -148,7 +275,8 @@ function _effectiveOrder(id: string, groups?: GroupDefinition[]): number {
 function _buildTreeLevel(
     prefix: string,
     allIds: string[],
-    groups?: GroupDefinition[]
+    groups?: GroupDefinition[],
+    segmentKindById?: Map<string, 'heading' | 'unit'>
 ): GroupTreeNode[] {
     // この prefix の直下の子 ID セットを収集する
     const childIdSet = new Set<string>();
@@ -164,8 +292,9 @@ function _buildTreeLevel(
     const nodes: GroupTreeNode[] = [];
     for (const childId of childIdSet) {
         const hasCards = allIds.includes(childId);
-        const children = _buildTreeLevel(childId, allIds, groups);
-        nodes.push({ id: childId, hasCards, children });
+        const children = _buildTreeLevel(childId, allIds, groups, segmentKindById);
+        const segmentKind = segmentKindById?.get(childId) ?? 'heading';
+        nodes.push({ id: childId, hasCards, segmentKind, children });
     }
 
     // 兄弟ノードを order でソートする。
@@ -187,3 +316,4 @@ function _buildTreeLevel(
 
     return nodes;
 }
+

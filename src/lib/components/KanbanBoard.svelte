@@ -8,7 +8,9 @@
     import type { CardMoveEvent, ConfigChangeEvent, FilterChangeEvent } from '../models/events.js';
     import type { FilterGroup } from '../models/filter.js';
     import type { RuleWarning } from '../models/updateRule.js';
-    import { distributeCards, distributeCardsByGroup, buildGroupTree, UNGROUPED_ID } from '../utils/cardDistribution.js';
+    import { distributeCards, distributeCardsByGroup, distributeCardsByHierarchy, buildGroupTree, UNGROUPED_ID, HIERARCHY_GROUP_BY } from '../utils/cardDistribution.js';
+    import { buildChildrenMap, hasChildren, getDisplayedAffiliation } from '../utils/cardTree.js';
+    import CardFieldSettingsPanel from './CardFieldSettingsPanel.svelte';
     import { applyUpdateRules } from '../utils/ruleEngine.js';
     import { createDndContext, DND_CONTEXT_KEY } from '../context/dndContext.svelte.js';
     import { BOARD_CONTEXT_KEY } from '../context/boardContext.js';
@@ -47,8 +49,48 @@
 
     // tooltipDelay はローカル状態で管理し、設定変更に追従できるようゲッターで公開する
     let tooltipDelay = $state(config.tooltipDelay ?? 400);
+    let cardGroupDisplay = $state<boolean>(config.cardGroupDisplay ?? false);
+    let expandedIds = $state<Set<string>>(new Set());
+    let focusedCardId = $state<string | undefined>(undefined);
+
     const boardCtx: BoardContext = {
-        get tooltipDelay() { return tooltipDelay; }
+        get tooltipDelay() { return tooltipDelay; },
+        get cardGroupDisplay() { return cardGroupDisplay; },
+        get expandedIds() { return expandedIds; },
+        get focusedCardId() { return focusedCardId; },
+        get visibleCardFields() { return visibleCardFields; },
+        get fieldLabels() { return fieldLabels; },
+        setFocusedCard(id) { focusedCardId = id; },
+        toggleExpand(id) {
+            const next = new Set(expandedIds);
+            if (next.has(id)) {
+                next.delete(id);
+                // 集約時はフォーカスをクリアしない（handleClose が制御する）
+            } else {
+                next.add(id);
+                focusedCardId = id; // 展開時に新生成カードをフォーカス対象に
+            }
+            expandedIds = next;
+        },
+        focusCardGroup(id) {
+            const el = boardEl?.querySelector(`[data-card-group-id="${id}"]`);
+            el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        },
+        getChildCards: (id) => childrenMap.get(id) ?? [],
+        getCard: (id) => cards.find(c => c.id === id),
+        affiliationFor: (card) => getDisplayedAffiliation(card.hierarchy, isHierarchyMode, headingLevel, showUnits),
+        getGeneratedGroups(rootId) {
+            const result: CardData[] = [];
+            const walk = (id: string) => {
+                for (const child of (childrenMap.get(id) ?? [])) {
+                    const childHasKids = (childrenMap.get(child.id) ?? []).length > 0;
+                    if (expandedIds.has(child.id) && childHasKids) result.push(child);
+                    walk(child.id);
+                }
+            };
+            walk(rootId);
+            return result;
+        },
     };
     setContext(BOARD_CONTEXT_KEY, boardCtx);
 
@@ -67,28 +109,51 @@
     let groupBy = $state<string | undefined>(config.groupBy);
     let allowCrossGroupMove = $state<boolean>(config.allowCrossGroupMove ?? false);
     let cardTitleMultiline = $state<boolean>(config.cardTitleMultiline ?? false);
-    let sectionDepth = $state<number>(config.sectionDepth ?? 2);
     let scrollMode = $state<'unified' | 'individual'>(config.scrollMode ?? 'unified');
     let laneLayout = $state<'fit' | 'group-scroll'>(config.laneLayout ?? 'fit');
     let theme = $state<'light' | 'dark'>(config.theme ?? 'dark');
+    let headingLevel = $state<number>(config.headingLevel ?? 2);
+    let showUnits = $state<boolean>(config.showUnits ?? false);
+    let visibleCardFields = $state<string[]>(config.visibleCardFields ?? []);
     let showLaneSettings = $state(false);
+    let showCardFieldSettings = $state(false);
 
     // 非表示レーンを除いた描画用レーン（カード配分は lanes 全体を使う）
     const visibleLanes = $derived(lanes.filter(l => l.visible !== false));
 
+    const childrenMap = $derived(buildChildrenMap(cards));
+    const fieldLabels = $derived(new Map(fieldDefinitions.map(fd => [fd.key, fd.label])));
+
+    // cardGroupDisplay ON 時は非ルートカードをレーン配分から除外する（0018-9）
+    const _idSet = $derived(new Set(cards.map(c => c.id)));
+    const rootCards = $derived(
+        cardGroupDisplay
+            ? cards.filter(c => !(c.parentId && _idSet.has(c.parentId)))
+            : cards
+    );
+
+    const isHierarchyMode = $derived(groupBy === HIERARCHY_GROUP_BY);
     const isGroupMode = $derived(!!groupBy);
 
     const cardMap = $derived(
-        isGroupMode ? new Map() : distributeCards(cards, lanes, globalFilter)
+        isGroupMode ? new Map() : distributeCards(rootCards, lanes, globalFilter)
+    );
+
+    const _hierarchyResult = $derived(
+        isHierarchyMode
+            ? distributeCardsByHierarchy(rootCards, lanes, headingLevel, showUnits, config.groups, globalFilter)
+            : null
     );
 
     const groupCardMap = $derived(
-        isGroupMode
-            ? distributeCardsByGroup(cards, lanes, groupBy!, config.groups, globalFilter, sectionDepth)
-            : new Map()
+        isHierarchyMode
+            ? (_hierarchyResult?.groupCardMap ?? new Map())
+            : isGroupMode
+                ? distributeCardsByGroup(rootCards, lanes, groupBy!, config.groups, globalFilter)
+                : new Map()
     );
 
-    const groupTree = $derived(buildGroupTree(groupCardMap, config.groups));
+    const groupTree = $derived(buildGroupTree(groupCardMap, config.groups, _hierarchyResult?.segmentKindById));
 
     function getGroupLabel(groupId: string): string {
         if (groupId === UNGROUPED_ID) return '（未分類）';
@@ -115,12 +180,47 @@
     function handleSettingsChange(newConfig: KanbanBoardConfig) {
         allowCrossGroupMove = newConfig.allowCrossGroupMove ?? false;
         cardTitleMultiline = newConfig.cardTitleMultiline ?? false;
-        sectionDepth = newConfig.sectionDepth ?? 2;
         scrollMode = newConfig.scrollMode ?? 'unified';
         laneLayout = newConfig.laneLayout ?? 'fit';
         theme = newConfig.theme ?? 'dark';
         tooltipDelay = newConfig.tooltipDelay ?? 400;
+        headingLevel = newConfig.headingLevel ?? 2;
+        showUnits = newConfig.showUnits ?? false;
+        cardGroupDisplay = newConfig.cardGroupDisplay ?? false;
+        visibleCardFields = newConfig.visibleCardFields ?? [];
         onConfigChange?.({ config: newConfig });
+    }
+
+    function handleVisibleCardFieldsChange(keys: string[]) {
+        visibleCardFields = keys;
+        onConfigChange?.({ config: { ...currentConfig, visibleCardFields: keys } });
+    }
+
+    function handleCardGroupDisplay(e: Event) {
+        cardGroupDisplay = (e.target as HTMLInputElement).checked;
+        if (!cardGroupDisplay) { expandedIds = new Set(); focusedCardId = undefined; }
+        onConfigChange?.({ config: { ...currentConfig, cardGroupDisplay } });
+    }
+
+    function expandAll() {
+        const next = new Set<string>();
+        for (const c of cards) if (hasChildren(c, childrenMap)) next.add(c.id);
+        expandedIds = next;
+    }
+
+    function collapseAll() {
+        expandedIds = new Set();
+        focusedCardId = undefined;
+    }
+
+    function handleHeadingLevel(delta: number) {
+        headingLevel = Math.max(1, headingLevel + delta);
+        onConfigChange?.({ config: { ...currentConfig, headingLevel } });
+    }
+
+    function handleShowUnits(e: Event) {
+        showUnits = (e.target as HTMLInputElement).checked;
+        onConfigChange?.({ config: { ...currentConfig, showUnits } });
     }
 
     function handlePointerMove(e: PointerEvent) {
@@ -159,11 +259,14 @@
         groupBy,
         allowCrossGroupMove,
         cardTitleMultiline,
-        sectionDepth,
         scrollMode,
         laneLayout,
         theme,
         tooltipDelay,
+        headingLevel,
+        showUnits,
+        cardGroupDisplay,
+        visibleCardFields,
     });
 </script>
 
@@ -198,10 +301,35 @@
                     onchange={handleGroupByChange}
                 >
                     <option value="">なし</option>
-                    {#each fieldDefinitions as fd}
+                    <option value={HIERARCHY_GROUP_BY}>階層</option>
+                    {#each fieldDefinitions.filter(fd => fd.key !== 'section') as fd}
                         <option value={fd.key}>{fd.label}</option>
                     {/each}
                 </select>
+
+                {#if isHierarchyMode}
+                    <div class="kanban-hierarchy-controls">
+                        <span class="kanban-groupby-label">heading</span>
+                        <button class="depth-btn" onclick={() => handleHeadingLevel(-1)} disabled={headingLevel <= 1}>−</button>
+                        <span class="kanban-groupby-label">{headingLevel}</span>
+                        <button class="depth-btn" onclick={() => handleHeadingLevel(1)}>＋</button>
+                        <label class="kanban-groupby-label kanban-units-label">
+                            <input type="checkbox" checked={showUnits} onchange={handleShowUnits} />
+                            ユニット表示
+                        </label>
+                    </div>
+                {/if}
+            </div>
+
+            <div class="kanban-cardgroup-controls">
+                <label class="kanban-groupby-label kanban-units-label">
+                    <input type="checkbox" checked={cardGroupDisplay} onchange={handleCardGroupDisplay} />
+                    カードグループ
+                </label>
+                {#if cardGroupDisplay}
+                    <button class="depth-btn" onclick={expandAll}>全展開</button>
+                    <button class="depth-btn" onclick={collapseAll}>全集約</button>
+                {/if}
             </div>
 
             <div class="kanban-settings-slot">
@@ -209,6 +337,7 @@
                     config={currentConfig}
                     onChange={handleSettingsChange}
                     onOpenLaneSettings={() => (showLaneSettings = true)}
+                    onOpenCardFieldSettings={() => (showCardFieldSettings = true)}
                 />
             </div>
         </div>
@@ -247,6 +376,15 @@
             {lanes}
             onChange={handleLanesChange}
             onClose={() => (showLaneSettings = false)}
+        />
+    {/if}
+
+    {#if showCardFieldSettings}
+        <CardFieldSettingsPanel
+            {fieldDefinitions}
+            {visibleCardFields}
+            onChange={handleVisibleCardFieldsChange}
+            onClose={() => (showCardFieldSettings = false)}
         />
     {/if}
 </div>
@@ -318,6 +456,48 @@
     .kanban-groupby-select:focus {
         outline: none;
         border-color: var(--kanban-accent, #3b82f6);
+    }
+
+    .kanban-hierarchy-controls {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: 6px;
+    }
+
+    .kanban-units-label {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: 4px;
+        cursor: pointer;
+    }
+
+    .depth-btn {
+        padding: 2px 6px;
+        border: 1px solid var(--kanban-toolbar-border, #e2e8f0);
+        border-radius: 4px;
+        background: var(--kanban-btn-bg, #f8fafc);
+        color: var(--kanban-btn-color, #334155);
+        font-size: 0.85rem;
+        cursor: pointer;
+        line-height: 1;
+    }
+
+    .depth-btn:hover:not(:disabled) {
+        background: var(--kanban-btn-hover-bg, #f1f5f9);
+    }
+
+    .depth-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    .kanban-cardgroup-controls {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: 4px;
     }
 
     .kanban-settings-slot {

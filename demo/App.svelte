@@ -11,7 +11,6 @@
     let config = $state<KanbanBoardConfig>({
         lanes: sampleLanes,
         groups: sampleGroups,
-        sectionDepth: 2,
     });
 
     let warnings = $state<RuleWarning[]>([]);
@@ -36,13 +35,31 @@
         if (warningTimeout) clearTimeout(warningTimeout);
         warningTimeout = setTimeout(() => { warnings = []; }, 5000);
     }
+
+    const parentIds = $derived(new Set(cards.filter(c => c.parentId).map(c => c.parentId!)));
+    const visibleCount = $derived(
+        config.cardGroupDisplay
+            ? cards.filter(c => !(c.parentId && parentIds.has(c.parentId))).length
+            : cards.length
+    );
 </script>
 
 <div class="demo-app">
     <header class="demo-header">
         <h1>kanban-for-mywork デモ</h1>
-        <p>カードをドラッグ&ドロップでレーン間を移動できます。⚙ 設定からグルーピングフィールドを設定できます。</p>
+        <p>issue-0017 / 0018 動作確認用。カードは DnD で移動できます。⚙ 設定でグルーピングや各機能を切り替えてください。</p>
     </header>
+
+    <div class="demo-guide">
+        <div class="guide-section">
+            <span class="guide-label">0017 階層グルーピング</span>
+            <span class="guide-desc">⚙ → グループ: <strong>階層</strong> を選択 → 「見出しレベル」1（PJA/PJB）→ 2（企画/開発/…）→ 「ユニット表示」ON/OFF で確認</span>
+        </div>
+        <div class="guide-section">
+            <span class="guide-label">0018 カードグループ</span>
+            <span class="guide-desc">⚙ → <strong>カードグループ表示 ON</strong> → ▸ ボタン付きカード（req-001 / des-001 / qa-001）を展開 → req-001-a をさらに展開して 3 段ネストを確認</span>
+        </div>
+    </div>
 
     {#if warnings.length > 0}
         <div class="warning-bar">
@@ -60,31 +77,16 @@
             onCardMove={handleCardMove}
             onConfigChange={handleConfigChange}
             onWarnings={handleWarnings}
-        >
-            {#snippet cardSnippet(card)}
-                <div class="demo-card">
-                    <div class="demo-card-title">{String(card.title ?? '')}</div>
-                    <div class="demo-card-meta">
-                        <span class="priority priority-{String(card.優先度 ?? '低')}">{String(card.優先度 ?? '')}</span>
-                        <span class="assignee">{String(card.アサイン ?? '')}</span>
-                    </div>
-                    <div class="demo-card-stats">
-                        <span class="try-count">試行: {String(card.試行回数 ?? 0)}</span>
-                    </div>
-                    {#if Array.isArray(card.tags) && card.tags.length > 0}
-                        <div class="demo-card-tags">
-                            {#each card.tags as tag}
-                                <span class="tag">#{String(tag)}</span>
-                            {/each}
-                        </div>
-                    {/if}
-                </div>
-            {/snippet}
-        </KanbanBoard>
+        />
     </div>
 
     <footer class="demo-footer">
-        <div class="card-count">カード合計: {cards.length}件</div>
+        <span>
+            カード: {cards.length} 件
+            {#if config.cardGroupDisplay}
+                （レーン表示: {visibleCount} 件 / 子カード非表示中）
+            {/if}
+        </span>
     </footer>
 </div>
 
@@ -103,26 +105,63 @@
     }
 
     .demo-header {
-        padding: 12px 20px 8px;
+        padding: 10px 20px 6px;
         background: #1e293b;
         color: white;
+        flex-shrink: 0;
     }
 
     .demo-header h1 {
-        margin: 0 0 4px;
-        font-size: 1.2rem;
+        margin: 0 0 2px;
+        font-size: 1.1rem;
     }
 
     .demo-header p {
         margin: 0;
-        font-size: 0.82rem;
+        font-size: 0.8rem;
         color: #94a3b8;
+    }
+
+    .demo-guide {
+        display: flex;
+        gap: 16px;
+        padding: 6px 20px;
+        background: #0f172a;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+    }
+
+    .guide-section {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        font-size: 0.77rem;
+    }
+
+    .guide-label {
+        background: #334155;
+        color: #e2e8f0;
+        border-radius: 4px;
+        padding: 1px 7px;
+        white-space: nowrap;
+        font-weight: 600;
+        flex-shrink: 0;
+    }
+
+    .guide-desc {
+        color: #94a3b8;
+        line-height: 1.4;
+    }
+
+    .guide-desc strong {
+        color: #60a5fa;
     }
 
     .warning-bar {
         background: #fef3c7;
         border-bottom: 1px solid #fbbf24;
         padding: 6px 20px;
+        flex-shrink: 0;
     }
 
     .warning-item {
@@ -133,82 +172,14 @@
     .demo-board {
         flex: 1;
         overflow: hidden;
+        min-height: 0;
     }
 
     .demo-footer {
-        padding: 6px 20px;
+        padding: 5px 20px;
         background: #1e293b;
         color: #94a3b8;
-        font-size: 0.78rem;
-    }
-
-    /* カードスタイル */
-    .demo-card {
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-    }
-
-    .demo-card-title {
-        font-weight: 600;
-        font-size: 0.88rem;
-        color: var(--kanban-card-value-color, #1e293b);
-        /* 既定値: 1行表示（はみ出しは省略記号） */
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    /* ボード設定で複数行が有効になった場合のオーバーライド */
-    :global(.kanban-board--title-multiline) .demo-card-title {
-        white-space: normal;
-        overflow: visible;
-        text-overflow: unset;
-    }
-
-    .demo-card-meta {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-    }
-
-    .priority {
-        font-size: 0.7rem;
-        font-weight: 600;
-        border-radius: 4px;
-        padding: 1px 6px;
-    }
-
-    .priority-高 { background: #fee2e2; color: #b91c1c; }
-    .priority-中 { background: #fef3c7; color: #b45309; }
-    .priority-低 { background: var(--kanban-btn-bg, #f1f5f9); color: var(--kanban-text-secondary, #64748b); }
-
-    .assignee {
-        font-size: 0.75rem;
-        color: var(--kanban-text-secondary, #64748b);
-    }
-
-    .demo-card-stats {
-        display: flex;
-        gap: 8px;
-    }
-
-    .try-count {
-        font-size: 0.72rem;
-        color: var(--kanban-text-muted, #94a3b8);
-    }
-
-    .demo-card-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-    }
-
-    .tag {
-        font-size: 0.68rem;
-        background: #dbeafe;
-        color: #1d4ed8;
-        border-radius: 4px;
-        padding: 1px 5px;
+        font-size: 0.76rem;
+        flex-shrink: 0;
     }
 </style>
