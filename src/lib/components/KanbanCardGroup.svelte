@@ -57,6 +57,7 @@
 
     function handlePointerDown(e: PointerEvent) {
         if (!groupEl) return;
+        e.preventDefault();
         dnd.startDrag(parentCard, sourceLaneId, undefined, groupEl, e);
     }
 
@@ -84,7 +85,7 @@
             <button
                 class="kanban-card-group-parent-ref"
                 onpointerdown={(e) => e.stopPropagation()}
-                onclick={() => boardCtx?.focusCardGroup(parentId)}
+                onclick={() => { boardCtx?.setFocusedCard(parentId); boardCtx?.focusCardGroup(parentId); }}
             >
                 {parentCardTitle}
             </button>
@@ -126,22 +127,31 @@
         outline: none;
         cursor: grab;
         user-select: none;
+        touch-action: none;
     }
 
     .kanban-card-group:active {
         cursor: grabbing;
     }
 
-    /* 生成カードグループ: 点線・2倍太（0018-11） */
+    /* 生成カードグループ: 通常の2倍太・間隔の広い点線（BR-036） */
     .kanban-card-group--generated {
-        border-style: dashed;
-        border-width: 2px;
+        border: 2px dashed var(--kanban-card-border, #e2e8f0); /* フォールバック */
+        border-image: repeating-linear-gradient(
+            to right,
+            var(--kanban-card-border, #e2e8f0) 0,
+            var(--kanban-card-border, #e2e8f0) 8px,
+            transparent 8px,
+            transparent 14px
+        ) 2;
     }
 
-    /* フォーカス強調: 3倍太（0018-12） */
+    /* フォーカス強調: 通常の3倍太（BR-037）。生成の点線より優先して見せる（BR-038） */
     .kanban-card-group--focused {
-        outline: 3px solid var(--kanban-accent, #3b82f6);
-        outline-offset: 1px;
+        border-width: 3px !important;
+        border-style: solid;
+        border-color: var(--kanban-accent, #3b82f6);
+        border-image: none !important;
     }
 
     .kanban-card-group-nav {

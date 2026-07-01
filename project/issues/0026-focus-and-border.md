@@ -1,6 +1,6 @@
 id: 0026
 title: カードグループの枠線装飾とフォーカス挙動
-status: open
+status: closed
 type: feature
 priority: high
 assignee: unassigned
@@ -30,7 +30,7 @@ related_tasks: []
 
 ## Status
 
-open
+closed
 
 ---
 
@@ -154,14 +154,16 @@ $effect(() => {
 
 ## TODO
 
-* [ ] project/issues/0026-...md 作成
-* [ ] KanbanCardGroup.svelte — generated 点線（border-image）・focused 3倍枠・scrollIntoView＋focus・onblur 解除
-* [ ] KanbanCardGroup.svelte — 親参照/×/名前クリックで setFocusedCard 併用
-* [ ] boardContext/KanbanBoard — toggleExpand の集約時フォーカス据え置き調整
-* [ ] npm run build 成功確認
+* [x] project/issues/0026-...md 作成
+* [x] KanbanCardGroup.svelte — generated 点線（border-image）・focused 3倍枠・scrollIntoView＋focus・onblur 解除
+* [x] KanbanCardGroup.svelte — 親参照/×/名前クリックで setFocusedCard 併用
+* [x] boardContext/KanbanBoard — toggleExpand の集約時フォーカス据え置き調整（実装済みだったことを確認）
+* [x] npm run build 成功確認
+* [x] npm run test:e2e で検証（issue-0027 のE2E整備で確認済み）
 
 ---
 
 ## Notes (Append Only)
 
 * 2026-06-30 — Issue 作成。kaisou_my_idea.md「生成枠線は通常より2倍太い間隔の広い点線／フォーカスは3倍太・外れると戻る」、kaisou_my_idea_3/4 のフォーカス・×で親フォーカスを反映。
+* 2026-07-01 — 実装。`KanbanCardGroup.svelte` の `.kanban-card-group--generated` を border-image による間隔の広い点線に変更、`.kanban-card-group--focused` を border-width 3px の実線（border-image none で点線より優先）に変更。親参照ボタン・展開中カード名クリックに `setFocusedCard` を併用。toggleExpand の集約時フォーカス据え置き・×押下時の親フォーカス設定（`handleClose`）は既に実装済みだったことを確認（過去の 0018 系作業分）。`npm run build`・`npm run test:function`（134件）・`npm run test:e2e`（36件、issue-0027 で整備）を全通過。

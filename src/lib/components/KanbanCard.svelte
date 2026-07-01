@@ -105,6 +105,7 @@
     function handlePointerDown(e: PointerEvent) {
         if (compact) return; // コンパクト表示はDnD不可
         if (!cardEl) return;
+        e.preventDefault();
         clearTooltipTimer();
         removeBodyTooltip();
         dnd.startDrag(card, sourceLaneId, groupId, cardEl, e);
@@ -179,7 +180,7 @@
         onpointerdown={handlePointerDown}
         onmouseenter={handleMouseEnter}
         onmouseleave={handleMouseLeave}
-        onclick={isExpanded ? () => boardCtx?.focusCardGroup(card.id) : undefined}
+        onclick={isExpanded ? () => { boardCtx?.setFocusedCard(card.id); boardCtx?.focusCardGroup(card.id); } : undefined}
     >
         <CardAffiliation labels={affiliationLabels} />
 
@@ -258,8 +259,8 @@
     .kanban-card--compact {
         padding: 4px 8px;
         cursor: default;
-        user-select: text;
-        touch-action: auto;
+        user-select: none;
+        touch-action: none;
         box-shadow: none;
     }
 

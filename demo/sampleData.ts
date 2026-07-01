@@ -43,6 +43,7 @@ export const sampleCards: CardData[] = [
             { type: 'heading', level: 2, name: '企画フェーズ' },
             { type: 'unit', name: '要件定義' },
         ],
+        description: 'ヒアリング結果（req-001-a）を反映し、6月30日までに企画部レビューへ提出する。競合調査（req-001-b）の結果も要件一覧ドラフトに統合すること。',
     },
     {
         id: 'req-001-a',

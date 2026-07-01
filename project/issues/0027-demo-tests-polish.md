@@ -1,6 +1,6 @@
 id: 0027
 title: 階層・カードグループのデモ整備とテスト・仕上げ
-status: open
+status: closed
 type: feature
 priority: high
 assignee: unassigned
@@ -30,7 +30,7 @@ related_tasks: []
 
 ## Status
 
-open
+closed
 
 ---
 
@@ -120,17 +120,20 @@ open
 
 ## TODO
 
-* [ ] project/issues/0027-...md 作成
-* [ ] demo/sampleData.ts — hierarchy / parentId サブカード階層追加・section 削除
-* [ ] demo/App.svelte — 既定描画＋新 config 初期値
-* [ ] tests/unit/cardTree.test.ts / cardDistribution.test.ts — 追加
-* [ ] tests/e2e/ — 階層グルーピング・カード表示項目・カードグループ操作
-* [ ] npm run test:function 通過確認
-* [ ] npm run test:e2e 通過確認
-* [ ] npm run build 成功確認
+* [x] project/issues/0027-...md 作成
+* [x] demo/sampleData.ts — hierarchy / parentId サブカード階層追加・section 削除（既に実施済みだったことを確認。description フィールドを req-001 に追加してツールチップE2Eを成立させた）
+* [x] demo/App.svelte — 既定描画＋新 config 初期値（既定描画は既に対応済みだったことを確認）
+* [x] tests/unit/cardTree.test.ts / cardDistribution.test.ts — 既に追加済みだったことを確認（getDisplayedAffiliation・resolveHierarchyGroupId・hierarchyGroupKind・distributeCardsByHierarchy・段数一致クロステストを含む）
+* [x] tests/e2e/ — 階層グルーピング・カード表示項目・カードグループ操作（`tests/e2e/kanban-board.spec.ts` を現行データモデルに合わせて全面改修）
+* [x] npm run test:function 通過確認（134件）
+* [x] npm run test:e2e 通過確認（36件）
+* [x] npm run build 成功確認
 
 ---
 
 ## Notes (Append Only)
 
 * 2026-06-30 — Issue 作成。0019〜0026 の検証・デモ・仕上げを担当。
+* 2026-07-01 — 調査の結果、demo/sampleData.ts（hierarchy・parentId・sampleGroups）と tests/unit/（cardTree.test.ts・cardDistribution.test.ts）は既に本 Issue の仕様を満たす内容で実装済みだった（過去の作業分）。一方 tests/e2e/kanban-board.spec.ts は、直前のサンプルデータ全面移行（`review` レーン・`agm-*`/`mv-*` カード・`優先度` フィールド廃止等）に追従しておらず、ほぼ全テストが失敗する状態だった（issue-0028 対応時に発見）。
+* 2026-07-01 — tests/e2e/kanban-board.spec.ts を現行データモデルに合わせて全面改修。① 基本 DnD テストを現行3レーン（todo/wip/done）・現行カードID（des-001/be-001/ops-001等）に更新し、タグ/試行回数など廃止済みフィールドに依存するテストは lane 遷移の検証に単純化。② グルーピング系テストの `優先度` を現行フィールド `担当者` に置換。③ description ツールチップテスト用に `req-001` へ description を追加（`des-001` を description 無しの対照として使用）。④ カードグループ表示テストを実際の挙動（親カードは cardGroupDisplay ON で自動的にグループ表示され、展開ボタンは孫を持つ子カード req-001-a 側に出る）に合わせて全面書き換え。⑤ 高さ制約ありの sticky スクロールテストの scrollTop を現行データ量に合わせて 300→100 に調整。
+* 2026-07-01 — `npm run test:function`（134件）・`npm run test:e2e`（36件）・`npm run build` すべて通過を確認。
