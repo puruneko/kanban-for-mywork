@@ -188,18 +188,19 @@
                         cards={boardCtx?.getChildCards(item.card.id) ?? []}
                         {cardSnippet}
                         sourceLaneId={lane.id}
+                        {groupId}
                         generated={true}
                     />
                 {:else if item.card.id === dnd.draggedCardId && isSourceDuringDrag}
                     <div class="kanban-card-source-ghost">
                         {#if (boardCtx?.cardGroupDisplay ?? false) && item.childCards.length > 0}
-                            <KanbanCardGroup parentCard={item.card} cards={item.childCards} {cardSnippet} sourceLaneId={lane.id} generated={false} />
+                            <KanbanCardGroup parentCard={item.card} cards={item.childCards} {cardSnippet} sourceLaneId={lane.id} {groupId} generated={false} />
                         {:else}
                             <KanbanCard card={item.card} {cardSnippet} sourceLaneId={lane.id} {groupId} childCards={item.childCards} />
                         {/if}
                     </div>
                 {:else if (boardCtx?.cardGroupDisplay ?? false) && item.childCards.length > 0}
-                    <KanbanCardGroup parentCard={item.card} cards={item.childCards} {cardSnippet} sourceLaneId={lane.id} generated={false} />
+                    <KanbanCardGroup parentCard={item.card} cards={item.childCards} {cardSnippet} sourceLaneId={lane.id} {groupId} generated={false} />
                 {:else}
                     <KanbanCard card={item.card} {cardSnippet} sourceLaneId={lane.id} {groupId} childCards={item.childCards} />
                 {/if}

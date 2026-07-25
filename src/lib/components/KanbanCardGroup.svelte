@@ -14,11 +14,13 @@
         cards: CardData[];
         cardSnippet?: Snippet<[CardData]>;
         sourceLaneId: string;
+        /** 内部用: このカードグループが属するグループID（グループモード時）。 */
+        groupId?: string;
         /** 展開で生成されたカードグループ（点線枠・フォーカス強調対象）。ルートは false。 */
         generated?: boolean;
     };
 
-    const { parentCard, cards, cardSnippet, sourceLaneId, generated = false }: Props = $props();
+    const { parentCard, cards, cardSnippet, sourceLaneId, groupId, generated = false }: Props = $props();
 
     const boardCtx = getContext<BoardContext | undefined>(BOARD_CONTEXT_KEY);
     const dnd = getContext<DndContext>(DND_CONTEXT_KEY);
@@ -58,7 +60,7 @@
     function handlePointerDown(e: PointerEvent) {
         if (!groupEl) return;
         e.preventDefault();
-        dnd.startDrag(parentCard, sourceLaneId, undefined, groupEl, e);
+        dnd.startDrag(parentCard, sourceLaneId, groupId, groupEl, e);
     }
 
     function getCardTitle(card: CardData): string {
